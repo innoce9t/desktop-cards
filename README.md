@@ -1,0 +1,84 @@
+# My Fences 1.0.0
+
+A lightweight Windows 11 desktop workspace manager written in Rust. It works fully offline and has no AI features.
+
+Exit the previous version from the tray, then open `MyFences-v1.0.0.exe`.
+
+## Upgrading from 0.2
+
+Settings live in `%LOCALAPPDATA%\MyFences\workspaces-v2.json`; every save keeps the previous file as `workspaces-v2.bak`. On first run it is made from `workspaces-v1.json` (1.0's four fixed workspaces, of which ones never used are left out) or from 0.2's `layout.json`. Older files are left unchanged.
+
+## Hover
+
+Fences can be made as small as one icon wide and one row high. Their scrollbar is a thin pill that brightens on hover; drag it, or click above or below it to page.
+
+
+A fence's **···** menu button shows only while the pointer is over the fence. Under **Appearance → When not hovered** a fence can fade to 90% … 0% when the pointer leaves it (0% means it shows only on hover), and comes back to full view when the pointer returns. **Use this for all fences** copies the setting to every fence.
+
+## Workspaces
+
+A workspace is a set of fences. The chip at the top of the desktop names the one you are in; click it to switch, create, rename or delete workspaces, link one to an app ("open this workspace when Steam is in front"), and save or restore layouts. **Ctrl+Alt+Up** shows every workspace side by side with a small map of its fences (arrow keys or the mouse to pick, Enter or a click to switch, Esc to close); **Ctrl+Alt+1** to **9** jump to a workspace and **Ctrl+Alt+Left / Right** step through them; the name shows briefly in the middle of the screen. A fence set to **Show this fence in all workspaces** (fence menu, Workspace) comes along on every switch. The chip can be hidden from its menu and brought back in Settings.
+
+## Desktop
+
+| Action | Result |
+|---|---|
+| Right-drag on empty desktop | Draw a new fence |
+| Drag a rectangle over fences | Select them; moving one moves all. Click the desktop to let go |
+| Double-click empty desktop | Hide or show (fences, loose icons or both: see Hiding) |
+| Ctrl+Alt+F | Dashboard |
+| Ctrl+Alt+H | Hide or show |
+| Ctrl+Alt+Down | Peek: fences above your windows, until you open something, press Esc or go to another window |
+| Ctrl+Alt+P | Privacy mode |
+| Ctrl+Alt+D, then drag with the left button | Draw a fence |
+| Ctrl+Z / Ctrl+Y (fence focused) | Undo / redo |
+| Ctrl+F (folder fence focused) | Search the folder |
+| Ctrl+mouse wheel on a fence | Icon size |
+
+A right-click without dragging still opens the normal desktop menu. Gestures can be turned off under Settings.
+
+## Fences
+
+Add one from the tray menu or by right-dragging on the desktop. Drag the header to move: near a screen edge the fence stops at the gap (16 px by default), and pushed further it sits flush against the edge; near another fence it lines up beside it at the gap, or with its edges. Double-click the header to roll a fence up to its title, or drop it flush on the top or bottom screen edge; it opens while you point at it (at once, after a pause, on a click or never: see Behavior), upwards from the bottom edge. Pull the edges to resize; the size goes in whole icon rows and columns. Drop files or folders from Explorer, and drag icons between fences. Removing an item never deletes the file.
+
+A folder fence opens subfolders inside itself: the arrow in its title or Backspace goes up, Shift with either goes all the way back, and the magnifier searches. Any fence can show icons, a list, or details with date, type and size.
+
+The **...** menu has sorting (name, type, date, size, most opened), **Shows** (the files you add, or one folder's contents, live), widgets (calendar, note, tasks, system resources, quick actions; click a note or task fence to edit its text) and appearance (theme, color, glass brightness, glass frost, corners, outline, shadow, rows or columns, spacing, font, title icon, icon tint, title always, on hover or hidden). It can also copy and paste a style, reset it to the default look, lock the position and size, and keep a fence visible when the rest hides. In the dark theme fences are glass that blurs whatever is behind them; the light theme is a solid surface.
+
+## Dashboard
+
+- **Rules** add new files from a folder to a fence. Files are never moved. A rule can have one more condition (name starts with, ends with or is, what a shortcut opens, size, age). A file goes to the first rule it matches; change the order with Move up and Move down, and use **Run on existing files** for files that are already there.
+- **Workspaces** lists your workspaces, with their app links and saved layouts.
+- **Appearance** sets the look new fences get, and can apply it to all fences.
+- **Behavior** has rolling up, single-click opening and browsing inside fences.
+- **Hiding** chooses what hides, hides an unused desktop, and fades fences while another app is in front.
+- **Privacy** covers names, icons and titles until you point at a fence.
+- **Backups** keeps a copy of everything for each of the last 7 days (in `%LOCALAPPDATA%\MyFences\backups`). Restoring one first saves what you have now. Fences also remember their places for each screen setup; on a new one they keep their positions or scale.
+- **Settings** covers snapping (and the gap between fences), resizing in whole icons, animations, gestures, start with Windows and the desktop menu entry.
+
+## Hidden Desktop originals
+
+"Hide fenced Desktop originals" sets the Windows Hidden attribute on items on your personal Desktop, which also affects File Explorer. Exit from the tray to restore them. If the app crashes, start it again and exit normally, and keep `hidden.json` for recovery.
+
+## Desktop replacements
+
+Apps such as rustyfiles keep a full-screen window just above the Windows desktop. My Fences treats it as part of the desktop: fences stay above it, and the gestures work on it. The gestures can only see Explorer's icons, so dragging from an item that only the other app draws counts as empty desktop.
+
+## Limits
+
+- If the app crashes while loose icons are hidden, start it again to bring them back.
+- Color and brightness have no effect on "Soft blur" glass while you point at it; Windows ignores them there.
+- Draw and double-click gestures use a mouse hook, and may miss when an app running as administrator is in front.
+- Fences stay above the desktop by restacking. After Show Desktop, click the tray icon if one is covered.
+- Title emoji are drawn in one color.
+
+## Development
+
+Stable Rust, Windows x64 MSVC toolchain.
+
+```powershell
+cargo test --release
+cargo build --release
+```
+
+One extra test needs visible desktop icons: `cargo test --release -- --ignored`.
