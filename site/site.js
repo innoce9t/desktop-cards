@@ -154,63 +154,102 @@ scatter();
 let width = desk.clientWidth;
 addEventListener('resize', () => { if (desk.clientWidth !== width) { width = desk.clientWidth; scatter(); } });
 
-// ---- Hero: a spark runs along the wire into the icon, lights its three panes, and leaves on the other side.
+// ---- Hero: on a dotted grid, fences are drawn the way you right-drag one, their cells light up,
+// and the scattered files glide into them. They hold, let go, and form again somewhere else.
 {
-  const main = document.querySelector('main'), cv = document.querySelector('.wire'), ctx = cv.getContext('2d');
-  const tile = document.querySelector('.tile'), panes = [...tile.querySelectorAll('.pane')];
+  const main = document.querySelector('main'), stage = document.querySelector('.stage'), cv = document.querySelector('.grid-fx'), ctx = cv.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const ACC = [255, 180, 135];
-  let W = 0, H = 0, ix = 0, iy = 0, half = 0, inL = [], outR = [], sparks = [], visible = true;
-  const bez = (a, b, c, d, n = 160) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [u*u*u*a[0] + 3*u*u*t*b[0] + 3*u*t*t*c[0] + t*t*t*d[0], u*u*u*a[1] + 3*u*u*t*b[1] + 3*u*t*t*c[1] + t*t*t*d[1]]; });
-  function size() {
-    const r = main.getBoundingClientRect(), k = tile.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
-    W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ix = k.left - r.left + k.width / 2; iy = k.top - r.top + k.height / 2; half = k.width / 2;
-    inL = bez([-30, iy + 230], [ix * .45, iy + 210], [ix - half * 2.2, iy + 30], [ix - half * .6, iy + 6]);
-    outR = bez([ix + half * .6, iy - 6], [ix + half * 2.4, iy - 40], [W - (W - ix) * .45, iy - 170], [W + 30, iy - 190]);
+  const G = 18, CELL = 36, HEAD = 28, T = 10.5; // grid step, fence cell, title bar, one cycle in seconds
+  const ACC = '255,180,135';
+  const COL = ['#f08a5d', '#5b8def', '#3fae7a', '#e25b5b', '#9a7bea', '#e7b93f', '#9aa0ad', '#e072b0'];
+  const NAMES = ['Work', 'Photos', 'Papers', 'Downloads', 'Projects', 'Invoices', 'Music', 'Screenshots'];
+  let W = 0, H = 0, wide = true, files = [], plan = null, cyc = -1, seed = 3, visible = true;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (t) => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+  const snap = (v) => Math.round(v / G) * G;
+  let S = { x: 0, y: 0, w: 0, h: 0 };
+  function size() { // the canvas covers the top of the page; the fences form inside the stage above the headline
+    const r = main.getBoundingClientRect(), k = stage.getBoundingClientRect();
+    W = main.clientWidth; S = { x: k.left - r.left, y: k.top - r.top, w: k.width, h: k.height }; H = Math.ceil(S.y + S.h + 60); cv.style.height = `${H}px`;
+    const dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    wide = S.w >= 700; seed = 3;
+    const n = wide ? 30 : 13, spread = Math.min(W - 30, S.w + (wide ? 160 : 0));
+    files = Array.from({ length: n }, (_, i) => ({ x: W / 2 - spread / 2 + 12 + rnd() * (spread - 24), y: S.y + 16 + rnd() * (S.h - 32), c: COL[i % COL.length], ph: rnd() * 7 }));
+    cyc = -1;
   }
-  const line = (pts, a) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.strokeStyle = `rgba(${ACC},${a})`; ctx.lineWidth = 1.4; ctx.stroke(); };
-  function spark(pts, p) { // a bright head with a fading tail
-    const n = pts.length - 1, head = Math.min(n, Math.floor(p * n));
-    for (let i = Math.max(0, head - 28); i < head; i++) { const q = 1 - (head - i) / 28; ctx.beginPath(); ctx.moveTo(...pts[i]); ctx.lineTo(...pts[i + 1]); ctx.strokeStyle = `rgba(255,236,220,${q * .9})`; ctx.lineWidth = 1 + q * 2.2; ctx.stroke(); }
-    const [x, y] = pts[head], g = ctx.createRadialGradient(x, y, 0, x, y, 26);
-    g.addColorStop(0, 'rgba(255,250,240,1)'); g.addColorStop(.18, `rgba(${ACC},.85)`); g.addColorStop(1, `rgba(${ACC},0)`);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 26, 0, 7); ctx.fill();
-  }
-  function dots() { // the dotted floor, fading away from the icon
-    const R = Math.max(W, H) * .55;
-    for (let y = 9; y < H; y += 18) for (let x = 9 + ((W / 2) % 18); x < W; x += 18) {
-      const d = Math.hypot(x - ix, y - iy) / R; if (d > 1) continue;
-      ctx.fillStyle = `rgba(255,255,255,${.07 * (1 - d)})`; ctx.fillRect(x, y, 1.2, 1.2);
+  function layout(k) { // a row of fences across the stage, snapped to the grid
+    seed = 7 + k * 31; const fences = [], used = new Set(), n = wide ? 4 : 2, slot = S.w / n;
+    for (let z = 0; z < n; z++) {
+      const cols = Math.max(2, Math.min(Math.floor((slot - 30) / CELL), 2 + Math.floor(rnd() * 3))), rows = 1 + Math.floor(rnd() * 3);
+      const w = cols * CELL + 14, h = HEAD + rows * CELL + 8;
+      const x = snap(S.x + z * slot + (slot - w) * (.2 + rnd() * .6)), y = snap(S.y + (S.h - h) * (.15 + rnd() * .7));
+      fences.push({ x, y, w, h, cols, rows, name: NAMES[(k * 3 + z) % NAMES.length], s: .3 + [0, 2, 1, 3][z % 4] * .5, files: [] });
     }
+    // files go to the nearest fence with room
+    const order = files.map((f, i) => i).sort(() => rnd() - .5);
+    for (const i of order) {
+      const f = files[i]; let best = null, bd = 1e9;
+      for (const q of fences) if (q.files.length < q.cols * q.rows - (q === fences[0] ? 1 : 0) && !used.has(i)) { const d = Math.hypot(q.x + q.w / 2 - f.x, q.y + q.h / 2 - f.y); if (d < bd) { bd = d; best = q; } }
+      if (best && rnd() < .78) { used.add(i); best.files.push(i); }
+    }
+    return fences;
   }
-  const CYCLE = 5.2, ease = (t) => t * t * (3 - 2 * t);
-  let tx = 0, ty = 0, rx = 0, ry = 0, last = -1;
-  addEventListener('pointermove', (e) => { const k = tile.getBoundingClientRect(); tx = Math.max(-1, Math.min(1, (e.clientX - k.left - k.width / 2) / 400)); ty = Math.max(-1, Math.min(1, (e.clientY - k.top - k.height / 2) / 300)); }, { passive: true });
+  function glyph(x, y, c, a, s = 1) { // a little file, like the ones on the desktop
+    ctx.globalAlpha = a; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(x - 7 * s, y - 9 * s, 14 * s, 18 * s, 2 * s); ctx.fill();
+    ctx.fillStyle = c; ctx.fillRect(x - 7 * s, y + 1 * s, 14 * s, 5 * s); ctx.fillStyle = '#cfd2dd'; ctx.beginPath(); ctx.moveTo(x + 2 * s, y - 9 * s); ctx.lineTo(x + 7 * s, y - 4 * s); ctx.lineTo(x + 2 * s, y - 4 * s); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  const spark = (x, y, r = 22, a = 1) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(255,250,240,${a})`); g.addColorStop(.2, `rgba(${ACC},${.8 * a})`); g.addColorStop(1, `rgba(${ACC},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
   function frame(ms) {
-    const t = ms / 1000, c = (t % CYCLE), cyc = Math.floor(t / CYCLE);
-    ctx.clearRect(0, 0, W, H); dots();
-    const glowLine = .4 + .12 * Math.sin(t * 1.3); line(inL, glowLine); line(outR, glowLine * .8);
-    if (c < 1.5) spark(inL, ease(c / 1.5));                   // in from the left
-    if (c >= 2.05 && c < 3.25) spark(outR, ease((c - 2.05) / 1.2)); // and out to the right
-    if (cyc !== last && c >= 1.5) { last = cyc; for (let i = 0; i < 34; i++) sparks.push({ x: ix + (Math.random() - .5) * half * 1.3, y: iy - half * .55 + Math.random() * half * .9, vx: (Math.random() - .5) * 40, vy: -40 - Math.random() * 90, b: t + Math.random() * .4, life: .9 + Math.random() * 1.1 }); }
-    sparks = sparks.filter((s) => t < s.b + s.life);
-    for (const s of sparks) { const a = t - s.b; if (a < 0) continue; const k = a / s.life; ctx.fillStyle = `rgba(${k < .3 ? '255,226,200' : ACC},${(1 - k) * .9})`; ctx.fillRect(s.x + s.vx * a, s.y + s.vy * a - 30 * a * a, 1.8, 1.8); }
-    const charge = (d) => (c < 1.5 + d ? 0 : c < 1.75 + d ? (c - 1.5 - d) / .25 : Math.exp(-(c - 1.75 - d) / 1.2));
-    panes.forEach((p, i) => p.style.setProperty('--c', charge(i * .14).toFixed(3)));
-    tile.style.setProperty('--g', charge(.1).toFixed(3));
-    rx += (ty * -9 - rx) * .06; ry += (tx * 12 - ry) * .06;
-    tile.style.setProperty('--rx', `${(rx + Math.sin(t * .9) * 2.5).toFixed(2)}deg`); tile.style.setProperty('--ry', `${(ry + Math.sin(t * .7) * 4).toFixed(2)}deg`);
-    tile.style.translate = `0 ${(Math.sin(t * 1.4) * 5).toFixed(1)}px`;
-    if (visible && !document.hidden) requestAnimationFrame(frame);
+    const t = still ? 6 : ms / 1000, k = Math.floor(t / T), c = still ? 6 : t % T;
+    if (k !== cyc) { cyc = k; plan = layout(k); }
+    ctx.clearRect(0, 0, W, H);
+    const out = clamp((c - 8.8) / 1.2), live = (q) => clamp((c - q.s) / .75);
+    // the dotted grid, brighter near the edges being drawn
+    for (let y = G / 2; y < H; y += G) for (let x = G / 2; x < W; x += G) {
+      let a = .1 * Math.max(0, 1 - Math.hypot((x - W / 2) / (W * .62), (y - S.y - S.h / 2) / (H * .9)));
+      for (const q of plan) { const e = ease(live(q)), qx = q.x + q.w * e, qy = q.y + q.h * e; if (e > 0 && x > q.x - G && x < qx + G && y > q.y - G && y < qy + G) { const edge = Math.min(Math.abs(x - q.x), Math.abs(x - qx), Math.abs(y - q.y), Math.abs(y - qy)); a = Math.max(a, .05 + .3 * Math.max(0, 1 - edge / 30) * (1 - out) * (1 - clamp((c - q.s - 1.5) / 1))); } }
+      ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fillRect(x - .7, y - .7, 1.4, 1.4);
+    }
+    const home = new Map();
+    for (const q of plan) {
+      const d = ease(live(q)), glass = clamp((c - q.s - .75) / .4) * (1 - out);
+      if (d <= 0) continue;
+      const w = q.w * d, h = q.h * d;
+      if (glass > 0) { // frosted glass with a title, like a real fence
+        ctx.globalAlpha = glass; ctx.fillStyle = 'rgba(48,48,62,.62)'; ctx.beginPath(); ctx.roundRect(q.x, q.y, q.w, q.h, 12); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = '600 13px "Segoe UI Variable Text","Segoe UI",sans-serif'; ctx.fillText(q.name, q.x + 12, q.y + 19);
+        const n = q.files.filter((i, j) => c > q.s + 1.25 + j * .13 + .55).length; ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillText(String(n), q.x + 18 + ctx.measureText(q.name).width, q.y + 19);
+        for (let j = 0; j < q.cols * q.rows; j++) { // the cells light up in a wave
+          const cx = q.x + 7 + (j % q.cols) * CELL, cy = q.y + HEAD + Math.floor(j / q.cols) * CELL, w8 = clamp((c - q.s - .85 - j * .035) / .3);
+          ctx.strokeStyle = `rgba(${ACC},${.5 * w8 * (1 - clamp((c - q.s - 1.4 - j * .035) / .6)) + .06 * w8})`; ctx.beginPath(); ctx.roundRect(cx + 3, cy + 3, CELL - 6, CELL - 6, 6); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+      if (d < 1 || glass === 0) { // the dashed outline being dragged, with a spark at the corner
+        ctx.setLineDash([6, 5]); ctx.strokeStyle = `rgba(255,236,220,${.85 * (1 - out)})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(q.x, q.y, w, h, 10); ctx.stroke(); ctx.setLineDash([]);
+        if (d < 1) spark(q.x + w, q.y + h, 20);
+      }
+      q.files.forEach((i, j) => home.set(i, [q, j]));
+    }
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i], fx = f.x + Math.sin(t * .5 + f.ph) * 6, fy = f.y + Math.cos(t * .4 + f.ph) * 5, h = home.get(i);
+      if (!h) { glyph(fx, fy, f.c, .75, 1.25); continue; }
+      const [q, j] = h, tx = q.x + 7 + (j % q.cols) * CELL + CELL / 2, ty = q.y + HEAD + Math.floor(j / q.cols) * CELL + CELL / 2;
+      const go = ease(clamp((c - q.s - 1.25 - j * .13) / .55)), back = ease(out), m = go * (1 - back);
+      const x = fx + (tx - fx) * m, y = fy + (ty - fy) * m - Math.sin(Math.PI * go) * 26 * (1 - back);
+      glyph(x, y, f.c, .75 + .25 * m, 1.25 - .1 * m);
+      const land = c - q.s - 1.25 - j * .13 - .55; if (land > 0 && land < .35) spark(tx, ty, 16, (1 - land / .35) * .8);
+    }
+    if (!still && visible && !document.hidden) requestAnimationFrame(frame);
   }
   size();
-  if (still) { dots(); line(inL, .4); line(outR, .35); panes.forEach((p) => p.style.setProperty('--c', '.85')); }
+  if (still) frame(0);
   else {
-    addEventListener('resize', size);
+    addEventListener('resize', () => { size(); });
     new IntersectionObserver(([e]) => { const was = visible; visible = e.isIntersecting; if (visible && !was) requestAnimationFrame(frame); }).observe(cv);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && visible) requestAnimationFrame(frame); });
     requestAnimationFrame(frame);
   }
-  addEventListener('load', size); // fonts and images can move the icon
+  addEventListener('load', () => { size(); if (still) frame(0); }); // fonts and images can move things
 }
