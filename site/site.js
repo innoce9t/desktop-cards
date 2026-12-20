@@ -1,4 +1,4 @@
-// My Fences page: the copy button and the little desktop you can try. The page reads fine without it.
+// My Fences page: the hero animation, the copy button and the little desktop you can try. The page reads fine without it.
 document.documentElement.classList.add('js');
 for (const b of document.querySelectorAll('[data-copy]')) {
   b.hidden = false;
@@ -153,3 +153,64 @@ for (const b of document.querySelectorAll('[data-do]')) b.addEventListener('clic
 scatter();
 let width = desk.clientWidth;
 addEventListener('resize', () => { if (desk.clientWidth !== width) { width = desk.clientWidth; scatter(); } });
+
+// ---- Hero: a spark runs along the wire into the icon, lights its three panes, and leaves on the other side.
+{
+  const main = document.querySelector('main'), cv = document.querySelector('.wire'), ctx = cv.getContext('2d');
+  const tile = document.querySelector('.tile'), panes = [...tile.querySelectorAll('.pane')];
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ACC = [255, 180, 135];
+  let W = 0, H = 0, ix = 0, iy = 0, half = 0, inL = [], outR = [], sparks = [], visible = true;
+  const bez = (a, b, c, d, n = 160) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [u*u*u*a[0] + 3*u*u*t*b[0] + 3*u*t*t*c[0] + t*t*t*d[0], u*u*u*a[1] + 3*u*u*t*b[1] + 3*u*t*t*c[1] + t*t*t*d[1]]; });
+  function size() {
+    const r = main.getBoundingClientRect(), k = tile.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ix = k.left - r.left + k.width / 2; iy = k.top - r.top + k.height / 2; half = k.width / 2;
+    inL = bez([-30, iy + 230], [ix * .45, iy + 210], [ix - half * 2.2, iy + 30], [ix - half * .6, iy + 6]);
+    outR = bez([ix + half * .6, iy - 6], [ix + half * 2.4, iy - 40], [W - (W - ix) * .45, iy - 170], [W + 30, iy - 190]);
+  }
+  const line = (pts, a) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.strokeStyle = `rgba(${ACC},${a})`; ctx.lineWidth = 1.4; ctx.stroke(); };
+  function spark(pts, p) { // a bright head with a fading tail
+    const n = pts.length - 1, head = Math.min(n, Math.floor(p * n));
+    for (let i = Math.max(0, head - 28); i < head; i++) { const q = 1 - (head - i) / 28; ctx.beginPath(); ctx.moveTo(...pts[i]); ctx.lineTo(...pts[i + 1]); ctx.strokeStyle = `rgba(255,236,220,${q * .9})`; ctx.lineWidth = 1 + q * 2.2; ctx.stroke(); }
+    const [x, y] = pts[head], g = ctx.createRadialGradient(x, y, 0, x, y, 26);
+    g.addColorStop(0, 'rgba(255,250,240,1)'); g.addColorStop(.18, `rgba(${ACC},.85)`); g.addColorStop(1, `rgba(${ACC},0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 26, 0, 7); ctx.fill();
+  }
+  function dots() { // the dotted floor, fading away from the icon
+    const R = Math.max(W, H) * .55;
+    for (let y = 9; y < H; y += 18) for (let x = 9 + ((W / 2) % 18); x < W; x += 18) {
+      const d = Math.hypot(x - ix, y - iy) / R; if (d > 1) continue;
+      ctx.fillStyle = `rgba(255,255,255,${.07 * (1 - d)})`; ctx.fillRect(x, y, 1.2, 1.2);
+    }
+  }
+  const CYCLE = 5.2, ease = (t) => t * t * (3 - 2 * t);
+  let tx = 0, ty = 0, rx = 0, ry = 0, last = -1;
+  addEventListener('pointermove', (e) => { const k = tile.getBoundingClientRect(); tx = Math.max(-1, Math.min(1, (e.clientX - k.left - k.width / 2) / 400)); ty = Math.max(-1, Math.min(1, (e.clientY - k.top - k.height / 2) / 300)); }, { passive: true });
+  function frame(ms) {
+    const t = ms / 1000, c = (t % CYCLE), cyc = Math.floor(t / CYCLE);
+    ctx.clearRect(0, 0, W, H); dots();
+    const glowLine = .4 + .12 * Math.sin(t * 1.3); line(inL, glowLine); line(outR, glowLine * .8);
+    if (c < 1.5) spark(inL, ease(c / 1.5));                   // in from the left
+    if (c >= 2.05 && c < 3.25) spark(outR, ease((c - 2.05) / 1.2)); // and out to the right
+    if (cyc !== last && c >= 1.5) { last = cyc; for (let i = 0; i < 34; i++) sparks.push({ x: ix + (Math.random() - .5) * half * 1.3, y: iy - half * .55 + Math.random() * half * .9, vx: (Math.random() - .5) * 40, vy: -40 - Math.random() * 90, b: t + Math.random() * .4, life: .9 + Math.random() * 1.1 }); }
+    sparks = sparks.filter((s) => t < s.b + s.life);
+    for (const s of sparks) { const a = t - s.b; if (a < 0) continue; const k = a / s.life; ctx.fillStyle = `rgba(${k < .3 ? '255,226,200' : ACC},${(1 - k) * .9})`; ctx.fillRect(s.x + s.vx * a, s.y + s.vy * a - 30 * a * a, 1.8, 1.8); }
+    const charge = (d) => (c < 1.5 + d ? 0 : c < 1.75 + d ? (c - 1.5 - d) / .25 : Math.exp(-(c - 1.75 - d) / 1.2));
+    panes.forEach((p, i) => p.style.setProperty('--c', charge(i * .14).toFixed(3)));
+    tile.style.setProperty('--g', charge(.1).toFixed(3));
+    rx += (ty * -9 - rx) * .06; ry += (tx * 12 - ry) * .06;
+    tile.style.setProperty('--rx', `${(rx + Math.sin(t * .9) * 2.5).toFixed(2)}deg`); tile.style.setProperty('--ry', `${(ry + Math.sin(t * .7) * 4).toFixed(2)}deg`);
+    tile.style.translate = `0 ${(Math.sin(t * 1.4) * 5).toFixed(1)}px`;
+    if (visible && !document.hidden) requestAnimationFrame(frame);
+  }
+  size();
+  if (still) { dots(); line(inL, .4); line(outR, .35); panes.forEach((p) => p.style.setProperty('--c', '.85')); }
+  else {
+    addEventListener('resize', size);
+    new IntersectionObserver(([e]) => { const was = visible; visible = e.isIntersecting; if (visible && !was) requestAnimationFrame(frame); }).observe(cv);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && visible) requestAnimationFrame(frame); });
+    requestAnimationFrame(frame);
+  }
+  addEventListener('load', size); // fonts and images can move the icon
+}

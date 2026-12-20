@@ -2,7 +2,7 @@
 
 Your Windows 11 desktop, in order. My Fences groups the files on your desktop into neat glass fences. It is one small program written in Rust, works fully offline and has no AI features.
 
-**[See it and try a small demo](https://ahsan.live/myfences/)** · **[Watch the 51-second story](https://ahsan.live/myfences/#story)**
+**[See it and try a small demo](https://ahsan.live/myfences/)** · **[Watch the one-minute story](https://ahsan.live/myfences/#story)**
 
 ![A Windows desktop with fences for files, a Downloads folder, tasks and a calendar](assets/desktop.webp)
 

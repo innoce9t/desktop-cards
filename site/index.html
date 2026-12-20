@@ -26,10 +26,12 @@
 </div></header>
 <main id="main">
   <div class="glow" aria-hidden="true"></div>
+  <canvas class="wire" aria-hidden="true"></canvas>
   <div class="wrap hero">
-    <h1>Your Windows desktop, <em>in order</em></h1>
-    <p class="lead">My Fences groups the files on your desktop into neat glass fences. Find things at once, hide it all with a double-click, and cover the names when you share your screen.</p>
-    <div class="install" id="install">
+    <div class="mark" aria-hidden="true"><div class="tile"><i class="pane p1"></i><i class="pane p2"></i><i class="pane p3"></i></div></div>
+    <h1><span class="w" style="--i:0">Your</span> <span class="w" style="--i:1">Windows</span> <span class="w" style="--i:2">desktop,</span> <em><span class="w" style="--i:3">in</span> <span class="w" style="--i:4">order</span></em></h1>
+    <p class="lead up" style="--d:.55s">My Fences groups the files on your desktop into neat glass fences. Find things at once, hide it all with a double-click, and cover the names when you share your screen.</p>
+    <div class="install up" style="--d:.7s" id="install">
       <b>Install with one line</b>
       <div class="i-cmd"><code id="cmd">powershell -c "irm https://raw.githubusercontent.com/innoce9t/my-fences/main/install.ps1 | iex"</code><button class="btn small" data-copy="cmd" hidden>Copy</button></div>
       <p class="note">Paste it into Command Prompt and press Enter. It downloads the latest release, checks it against its SHA-256 and opens it. No administrator rights. <a href="https://github.com/innoce9t/my-fences/blob/main/install.ps1">Read the script first</a>, or <a href="https://github.com/innoce9t/my-fences/releases/latest">download the app yourself</a>.</p>
@@ -48,9 +50,9 @@
   </div>
 
   <section id="story"><div class="wrap">
-    <div class="head"><h2>Two minutes to ten</h2><p class="lead">Leo presents at 10:00. The slides are on the desktop, somewhere. A 51-second story, with music.</p></div>
+    <div class="head"><h2>Two minutes to ten</h2><p class="lead">Leo presents at 10:00. The slides are on the desktop, somewhere. A one-minute story. Turn the sound on.</p></div>
     <video controls preload="none" playsinline poster="{{poster.jpg}}" width="1600" height="900"><source src="{{video.mp4}}" type="video/mp4"></video>
-    <p class="note" style="margin-top:12px">An animated story, not a screen recording. It starts with Leo hunting through a messy desktop and joining the meeting four minutes late. That evening Leo installs My Fences with one line, and the files sort into fences. The next Monday the slides open on time.</p>
+    <p class="note" style="margin-top:12px">An animated story, not a screen recording. Leo hunts through a messy desktop and opens one wrong file after another while the clock runs and the team waits. Leo joins four minutes late, to silence. That evening Leo installs My Fences with one line, and the files fly into fences. The next Monday the slides open on time, and everyone cheers.</p>
   </div></section>
 
   <section id="look"><div class="wrap">
