@@ -1,8 +1,20 @@
-# My Fences 1.0.0
+# My Fences
 
 A lightweight Windows 11 desktop workspace manager written in Rust. It works fully offline and has no AI features.
 
-Exit the previous version from the tray, then open `MyFences-v1.0.0.exe`.
+## Install
+
+Paste this line into Command Prompt (or PowerShell) and press Enter. It needs no administrator rights.
+
+```bat
+powershell -c "irm https://raw.githubusercontent.com/innoce9t/my-fences/main/install.ps1 | iex"
+```
+
+It downloads the [latest release](https://github.com/innoce9t/my-fences/releases/latest), checks it against its SHA-256, puts it in `%LOCALAPPDATA%\Programs\MyFences`, adds it to the Start menu and opens it. Run the line again to update; your fences are kept. You can read [what it does](install.ps1) first.
+
+Or download `MyFences.exe` from the release page and open it. The app isn't code-signed, so Windows may then show a SmartScreen warning.
+
+To remove it: `powershell -c "irm https://raw.githubusercontent.com/innoce9t/my-fences/main/uninstall.ps1 | iex"`. Your files are not touched.
 
 ## Upgrading from 0.2
 

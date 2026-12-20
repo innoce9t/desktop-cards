@@ -240,8 +240,7 @@ unsafe fn paint(h: HWND) {
         fluent::round_rect(dc, map, 6, Some(fluent::argb(110, 0)), Some(ink.line));
         SelectObject(dc, tiny);
         for g in &list {
-            let [x, y, gw, gh] = g.bounds;
-            let gh = if g.collapsed { gh.min(48) } else { gh };
+            let [x, y, gw, gh] = roll::frame(null_mut(), g);
             let place = |v: i32, origin: i32, size: i32, span: i32, base: i32| {
                 base + (v - origin) * span / size
             };
@@ -271,7 +270,13 @@ unsafe fn paint(h: HWND) {
                     right: right - 2,
                     bottom: top + fluent::scale(13),
                 };
-                fluent::text(dc, &g.name, ink.secondary, text, DT_LEFT | DT_END_ELLIPSIS);
+                let o = options::get();
+                let name = if o.privacy && o.mask_titles {
+                    privacy::COVER
+                } else {
+                    &g.name
+                };
+                fluent::text(dc, name, ink.secondary, text, DT_LEFT | DT_END_ELLIPSIS);
             }
         }
     }

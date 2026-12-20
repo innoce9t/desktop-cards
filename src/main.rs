@@ -206,6 +206,8 @@ unsafe fn tray(h: HWND, action: u32) {
     let tip = w("My Fences");
     n.szTip[..tip.len()].copy_from_slice(&tip);
     Shell_NotifyIconW(action, &n);
+    // Windows keeps its own copy.
+    DestroyIcon(n.hIcon);
 }
 unsafe fn select_all(list: HWND) {
     let item = LVITEMW {
@@ -926,12 +928,35 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, a: usize, b: isize) -> isize {
     }
     0
 }
+/// `--quit`: ask the running copy to exit, as its tray menu does, and wait for
+/// it. 0 when none is running any more.
+unsafe fn quit_running() -> i32 {
+    use windows_sys::Win32::System::Threading::*;
+    let h = FindWindowW(w("MyFencesPanel").as_ptr(), null());
+    if h.is_null() {
+        return 0;
+    }
+    let mut pid = 0;
+    let thread = GetWindowThreadProcessId(h, &mut pid);
+    let process = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+    if process.is_null() {
+        return 1;
+    }
+    PostThreadMessageW(thread, WM_QUIT, 0, 0);
+    // It may be waiting for Windows' administrator prompt.
+    let done = WaitForSingleObject(process, 40_000) == WAIT_OBJECT_0;
+    CloseHandle(process);
+    !done as i32
+}
 fn main() {
     // The administrator copy that hides Public Desktop shortcuts: it does that
     // one job and exits, before the one-copy-only check.
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some(desktop::HELPER) {
         std::process::exit(desktop::helper(&args[1..]));
+    }
+    if args.iter().any(|a| a == "--quit") {
+        std::process::exit(unsafe { quit_running() });
     }
     unsafe {
         let mutex = CreateMutexW(null(), 0, w("Local\\MyFencesDesktop").as_ptr());

@@ -411,7 +411,8 @@ impl Book {
             for l in &mut s.layouts {
                 split_tabs(&mut l.groups);
             }
-            for g in &mut s.groups {
+            let saved = s.layouts.iter_mut().flat_map(|l| &mut l.groups);
+            for g in s.groups.iter_mut().chain(saved) {
                 if g.extra.id == 0 {
                     g.extra.id = new_id();
                 }
@@ -451,6 +452,26 @@ impl Book {
         }
         if self.active > i {
             self.active -= 1;
+        }
+    }
+    /// The shown fences went from `old` to what they are now: rules go along
+    /// with a fence that got another name, unless one of the old name is left.
+    fn follow_renames(&mut self, old: &[Group]) {
+        let now = self.spaces[self.active].groups.clone();
+        for was in old.iter().filter(|g| g.extra.id != 0) {
+            let Some(is) = now.iter().find(|g| g.extra.id == was.extra.id) else {
+                continue;
+            };
+            if is.name == was.name {
+                continue;
+            }
+            for r in self.rules.iter_mut().filter(|r| r.group == was.name) {
+                let here = r.space == self.active || is.extra.everywhere;
+                let left = |g: &Group| g.name == was.name;
+                if here && !self.spaces[r.space].groups.iter().any(left) {
+                    r.group = is.name.clone();
+                }
+            }
         }
     }
     /// Link `app` to workspace `i`, or unlink it if it already is.
@@ -657,10 +678,9 @@ pub unsafe fn restore_backup(file: &Path) -> io::Result<()> {
     let mut b = Book::load(file, none, none)?;
     flush();
     let now = backup_folder().join(format!("{}{RESTORING}.json", today()));
-    if now != file {
-        fs::copy(path(), now)?;
-        prune();
-    }
+    // `file` may be that copy itself; it is read already.
+    fs::copy(path(), now)?;
+    prune();
     b.adapt(&screens());
     b.hidden = false;
     let gs = b.spaces[b.active].groups.clone();
@@ -739,7 +759,9 @@ pub fn record(gs: &[Group]) {
     BOOK.with_borrow_mut(|b| {
         let slot = &mut b.spaces[b.active].groups;
         if slot != gs {
-            HISTORY.with_borrow_mut(|h| h.push(std::mem::replace(slot, gs.to_vec())));
+            let old = std::mem::replace(slot, gs.to_vec());
+            b.follow_renames(&old);
+            HISTORY.with_borrow_mut(|h| h.push(old));
         }
     });
     if flush() {
@@ -888,7 +910,10 @@ pub fn linked(app: &str) -> Option<usize> {
 pub unsafe fn history(redo: bool) {
     let next = HISTORY.with_borrow_mut(|h| h.step(groups(), redo));
     if let Some(gs) = next {
-        BOOK.with_borrow_mut(|b| b.spaces[b.active].groups = gs.clone());
+        BOOK.with_borrow_mut(|b| {
+            let old = std::mem::replace(&mut b.spaces[b.active].groups, gs.clone());
+            b.follow_renames(&old);
+        });
         rebuild(gs)
     }
 }
@@ -1355,6 +1380,48 @@ mod tests {
         let text = serde_json::to_string(&b).unwrap();
         let back: Book = serde_json::from_str(&text).unwrap();
         assert_eq!(serde_json::to_string(&back).unwrap(), text);
+    }
+    #[test]
+    fn rules_follow_a_renamed_fence() {
+        let mut b = Book::default();
+        b.spaces.push(Space::new("Other"));
+        let rule = |space, group: &str| Rule {
+            space,
+            group: group.into(),
+            ..Default::default()
+        };
+        let old = b.spaces[0].groups.clone();
+        let name = old[0].name.clone();
+        b.rules = vec![rule(0, &name), rule(0, "Else"), rule(1, &name)];
+        b.spaces[0].groups[0].name = "Docs".into();
+        b.follow_renames(&old);
+        let names = |b: &Book| b.rules.iter().map(|r| r.group.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&b), ["Docs", "Else", &name]);
+        // Another fence still has the old name: its rules stay with it.
+        let mut twin = Group::new(0);
+        twin.name = "Docs".into();
+        b.spaces[0].groups.push(twin);
+        let old = b.spaces[0].groups.clone();
+        b.spaces[0].groups[0].name = "Papers".into();
+        b.follow_renames(&old);
+        assert_eq!(names(&b), ["Docs", "Else", &name]);
+    }
+    #[test]
+    fn old_layouts_get_ids() {
+        let dir = std::env::temp_dir();
+        let file = dir.join(format!("fences-ids-{}.json", std::process::id()));
+        let mut b = Book::default();
+        let mut g = Group::new(0);
+        g.extra.id = 0;
+        b.spaces[0].layouts = vec![Layout {
+            saved: 1,
+            groups: vec![g.clone(), g],
+        }];
+        b.store(&file).unwrap();
+        let b = Book::load(&file, &file, &file).unwrap();
+        fs::remove_file(&file).unwrap();
+        let ids = &b.spaces[0].layouts[0].groups;
+        assert!(ids[0].extra.id != 0 && ids[0].extra.id != ids[1].extra.id);
     }
     #[test]
     fn a_week_of_backups() {

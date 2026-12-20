@@ -516,22 +516,8 @@ pub unsafe fn body_click(p: &Panel, y: i32) {
     if g.extra.widget != 0 {
         let dc = GetDC(h);
         let mut m = TEXTMETRICW::default();
-        let f = CreateFontW(
-            -17,
-            0,
-            0,
-            0,
-            600,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            5,
-            0,
-            w(font(g)).as_ptr(),
-        );
+        // The font the body is painted in.
+        let f = fluent::font(13, 400, font(g));
         let old = SelectObject(dc, f);
         GetTextMetricsW(dc, &mut m);
         SelectObject(dc, old);
