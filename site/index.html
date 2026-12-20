@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Fences: your Windows desktop, in order</title>
+<meta name="description" content="A small, free Windows 11 app that groups the files on your desktop into neat glass fences. Install it with one line. Works offline, and never moves your files.">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="canonical" href="https://ahsan.live/myfences/">
+<link rel="icon" type="image/png" href="{{icon.png}}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="My Fences: your Windows desktop, in order">
+<meta property="og:description" content="A small, free Windows 11 app that groups the files on your desktop into neat glass fences. Install it with one line.">
+<meta property="og:url" content="https://ahsan.live/myfences/">
+<meta property="og:image" content="https://ahsan.live{{og.jpg}}">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="{{site.css}}">
+<style>:root{--wall:url({{wall.webp}})}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="/myfences/"><img src="{{icon.png}}" alt="" width="38" height="38"><span>My Fences</span></a>
+  <nav aria-label="Main"><a href="#story">Video</a><a href="#features">Features</a><a href="#setup">Set up</a><a href="#faq">Questions</a><a class="btn main small" href="#install">Install</a></nav>
+</div></header>
+<main id="main">
+  <div class="glow" aria-hidden="true"></div>
+  <div class="wrap hero">
+    <h1>Your Windows desktop, <em>in order</em></h1>
+    <p class="lead">My Fences groups the files on your desktop into neat glass fences. Find things at once, hide it all with a double-click, and cover the names when you share your screen.</p>
+    <div class="install" id="install">
+      <b>Install with one line</b>
+      <div class="i-cmd"><code id="cmd">powershell -c "irm https://raw.githubusercontent.com/innoce9t/my-fences/main/install.ps1 | iex"</code><button class="btn small" data-copy="cmd" hidden>Copy</button></div>
+      <p class="note">Paste it into Command Prompt and press Enter. It downloads the latest release, checks it against its SHA-256 and opens it. No administrator rights. <a href="https://github.com/innoce9t/my-fences/blob/main/install.ps1">Read the script first</a>, or <a href="https://github.com/innoce9t/my-fences/releases/latest">download the app yourself</a>.</p>
+    </div>
+    <p class="note">Free. Windows 11, 64-bit. One small program, {{size}}.</p>
+    <div class="demo" id="demo" role="group" aria-label="Try it: a small sample desktop">
+      <div class="desk"><div class="hint" aria-live="polite"></div></div>
+      <div class="d-bar">
+        <button type="button" class="btn small" data-do="tidy">Tidy up</button>
+        <button type="button" class="btn small" data-do="priv" aria-pressed="false">Privacy mode</button>
+        <button type="button" class="btn small" data-do="hide" aria-pressed="false">Hide</button>
+        <button type="button" class="btn small" data-do="reset">Make a mess</button>
+      </div>
+      <p class="note" style="margin-top:12px">A small sample for this page with made-up files. In the app you draw with the right mouse button.</p>
+    </div>
+  </div>
+
+  <section id="story"><div class="wrap">
+    <div class="head"><h2>Two minutes to ten</h2><p class="lead">Leo presents at 10:00. The slides are on the desktop, somewhere. A 51-second story, with music.</p></div>
+    <video controls preload="none" playsinline poster="{{poster.jpg}}" width="1600" height="900"><source src="{{video.mp4}}" type="video/mp4"></video>
+    <p class="note" style="margin-top:12px">An animated story, not a screen recording. It starts with Leo hunting through a messy desktop and joining the meeting four minutes late. That evening Leo installs My Fences with one line, and the files sort into fences. The next Monday the slides open on time.</p>
+  </div></section>
+
+  <section id="look"><div class="wrap">
+    <div class="head"><h2>The real thing</h2><p class="lead">My Fences running on Windows 11, with sample files.</p></div>
+    <figure class="shot"><img src="{{main.webp}}" width="1920" height="1080" loading="lazy" alt="A Windows desktop at sunset with seven glass fences: Presenting today, Project files, Screenshots, Archive rolled up to its title, a Downloads folder as a list, a task list and a calendar"><figcaption>Files on the left; a live Downloads folder, tasks and a calendar on the right. Archive is rolled up to its title.</figcaption></figure>
+  </div></section>
+
+  <section id="features"><div class="wrap">
+    <div class="head"><h2>What it does</h2><p class="lead">Everything runs on your own PC. There are no AI features, no account and no ads.</p></div>
+    <div class="grid">
+      <div class="card pic c6"><div><h3>New files sort themselves</h3><p>Send PDFs from Downloads to Invoices, or screenshots to their own fence. Rules only point at files; nothing is moved.</p></div><img src="{{rules.webp}}" width="744" height="583" loading="lazy" alt="The Rules page, with rules such as pdf from Downloads to Invoices"></div>
+      <div class="card pic c6"><div><h3>Covered when you share</h3><p><kbd>Ctrl+Alt+P</kbd> covers names, icons and titles. Point at a fence to see just that one.</p></div><img src="{{privacy.webp}}" width="744" height="583" loading="lazy" alt="The same desktop in privacy mode, with every name and icon replaced by dots and grey squares"></div>
+      <div class="card pic c12"><div><h3>A desktop for each part of your day</h3><p>Keep separate fences for work, home or a project, and switch with <kbd>Ctrl+Alt+Up</kbd>. A workspace can open by itself with an app you choose.</p></div><img src="{{spaces.webp}}" width="1080" height="250" loading="lazy" alt="The workspace overview, with small maps of the Work, Home and Accounts workspaces"></div>
+      <div class="card c4"><h3>Roll up</h3><p>Double-click a title and the fence folds away to it. Point at it and it opens.</p></div>
+      <div class="card c4"><h3>Hide everything</h3><p>Double-click the empty desktop for a clean screen. Do it again to bring it all back.</p></div>
+      <div class="card c4"><h3>Peek</h3><p><kbd>Ctrl+Alt+Down</kbd> brings your fences above open windows until you pick something.</p></div>
+      <div class="card c4"><h3>Folders, live</h3><p>A fence can show a folder as icons, a list or details, and open its subfolders in place.</p></div>
+      <div class="card c4"><h3>Your look</h3><p>Glass that blurs what's behind it, or a solid light theme. Change color, brightness, corners, font and spacing.</p></div>
+      <div class="card c4"><h3>Safe to change</h3><p>Undo and redo, saved layouts, and a copy of your setup for each of the last 7 days.</p></div>
+    </div>
+  </div></section>
+
+  <section id="setup"><div class="wrap">
+    <div class="head"><h2>Set it up</h2></div>
+    <div class="grid">
+      <ol class="steps c7">
+        <li><div><b>Open Command Prompt</b><p>Press <kbd>Win+R</kbd>, type <code>cmd</code> and press Enter.</p></div></li>
+        <li><div><b>Paste the line</b><p>Copy <a href="#install">the line at the top</a>, paste it and press Enter. My Fences opens when it's ready.</p></div></li>
+        <li><div><b>Draw your first fence</b><p>Hold the right mouse button on an empty part of the desktop and drag. Then drop files in.</p></div></li>
+        <li><div><b>Keep it</b><p>Press <kbd>Ctrl+Alt+F</kbd>, choose Settings and turn on Start with Windows.</p></div></li>
+      </ol>
+      <div class="card c5"><h3>Handy keys</h3><table class="keys" style="margin-top:10px"><tbody>
+        <tr><td><kbd>Ctrl+Alt+F</kbd></td><td>Dashboard</td></tr>
+        <tr><td><kbd>Ctrl+Alt+H</kbd></td><td>Hide or show</td></tr>
+        <tr><td><kbd>Ctrl+Alt+P</kbd></td><td>Privacy mode</td></tr>
+        <tr><td><kbd>Ctrl+Alt+Down</kbd></td><td>Peek above your windows</td></tr>
+        <tr><td><kbd>Ctrl+Alt+Up</kbd></td><td>All workspaces</td></tr>
+        <tr><td><kbd>Ctrl+Alt+D</kbd></td><td>Draw a fence with the left button</td></tr>
+      </tbody></table></div>
+      <div class="card c12 coffee"><div><h3>Buy me a coffee</h3><p>My Fences is free. If it's useful to you, you can leave a tip. It's optional and unlocks nothing.</p></div><a class="btn" href="/coffee">Buy me a coffee</a></div>
+    </div>
+  </div></section>
+
+  <section id="faq"><div class="wrap">
+    <div class="head"><h2>Good to know</h2></div>
+    <details><summary>Does it move or delete my files?</summary><p>No. A fence shows files where they already are, and removing one from a fence never deletes it. If you choose to hide the desktop originals, My Fences marks them as hidden in Windows, and shows them again when you exit it from the tray.</p></details>
+    <details><summary>Why might Windows warn me?</summary><p>The app isn't code-signed yet, so Windows may show a SmartScreen warning, mostly if you download it in a browser. The install line checks the download against the SHA-256 published with the release. You can read the script and the source on <a href="https://github.com/innoce9t/my-fences">GitHub</a> before you run anything.</p></details>
+    <details><summary>Does it send anything anywhere?</summary><p>No. It has no account, analytics or online features. Your setup stays in <code>%LOCALAPPDATA%\MyFences</code> on your PC. Only the install line goes online, to download the app from GitHub.</p></details>
+    <details><summary>How do I update or remove it?</summary><p>Run the install line again to update; your fences are kept. To remove it, run <code>powershell -c "irm https://raw.githubusercontent.com/innoce9t/my-fences/main/uninstall.ps1 | iex"</code>. Your files are not touched.</p></details>
+    <details><summary>Does it work on a Mac or Windows 10?</summary><p>It's made for Windows 11. It doesn't run on a Mac, and it hasn't been tested on Windows 10.</p></details>
+  </div></section>
+</main>
+<footer><div class="wrap">
+  <p>My Fences is an independent project. It is not made or endorsed by Microsoft or Stardock. Windows is a trademark of the Microsoft group of companies.</p>
+  <nav aria-label="Footer"><a href="https://github.com/innoce9t/my-fences">GitHub</a><a href="https://github.com/innoce9t/my-fences/issues">Report a problem</a><a href="mailto:hello@ahsan.live">hello@ahsan.live</a><a href="https://ahsan.live/labs">More projects</a><a href="https://ahsan.live/">Built by Ahsan Nawazish</a></nav>
+</div></footer>
+<script type="module" src="{{site.js}}"></script>
+</body>
+</html>

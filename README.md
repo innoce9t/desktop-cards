@@ -1,6 +1,10 @@
 # My Fences
 
-A lightweight Windows 11 desktop workspace manager written in Rust. It works fully offline and has no AI features.
+Your Windows 11 desktop, in order. My Fences groups the files on your desktop into neat glass fences. It is one small program written in Rust, works fully offline and has no AI features.
+
+**[See it and try a small demo](https://ahsan.live/myfences/)** · **[Watch the 51-second story](https://ahsan.live/myfences/#story)**
+
+![A Windows desktop with fences for files, a Downloads folder, tasks and a calendar](assets/desktop.webp)
 
 ## Install
 
@@ -16,6 +20,10 @@ Or download `MyFences.exe` from the release page and open it. The app isn't code
 
 To remove it: `powershell -c "irm https://raw.githubusercontent.com/innoce9t/my-fences/main/uninstall.ps1 | iex"`. Your files are not touched.
 
+![Files on a messy desktop sorting into fences](assets/tidy.webp)
+
+*An animation of drawing a fence and letting rules sort the rest.*
+
 ## Upgrading from 0.2
 
 Settings live in `%LOCALAPPDATA%\MyFences\workspaces-v2.json`; every save keeps the previous file as `workspaces-v2.bak`. On first run it is made from `workspaces-v1.json` (1.0's four fixed workspaces, of which ones never used are left out) or from 0.2's `layout.json`. Older files are left unchanged.
@@ -23,7 +31,6 @@ Settings live in `%LOCALAPPDATA%\MyFences\workspaces-v2.json`; every save keeps 
 ## Hover
 
 Fences can be made as small as one icon wide and one row high. Their scrollbar is a thin pill that brightens on hover; drag it, or click above or below it to page.
-
 
 A fence's **···** menu button shows only while the pointer is over the fence. Under **Appearance → When not hovered** a fence can fade to 90% … 0% when the pointer leaves it (0% means it shows only on hover), and comes back to full view when the pointer returns. **Use this for all fences** copies the setting to every fence.
 
