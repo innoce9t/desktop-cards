@@ -101,3 +101,7 @@ cargo build --release
 ```
 
 One extra test needs visible desktop icons: `cargo test --release -- --ignored`.
+
+## License
+
+My Fences is free and open source under the [MIT licence](LICENSE): use it, change it and share it, as long as you keep the copyright notice. Notices for the work it builds on are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
