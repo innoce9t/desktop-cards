@@ -173,25 +173,25 @@ addEventListener('resize', () => { if (desk.clientWidth !== width) { width = des
     W = main.clientWidth; S = { x: k.left - r.left, y: k.top - r.top, w: k.width, h: k.height }; H = Math.ceil(S.y + S.h + 60); cv.style.height = `${H}px`;
     const dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     wide = S.w >= 700; seed = 3;
-    const n = wide ? 30 : 13, spread = Math.min(W - 30, S.w + (wide ? 160 : 0));
-    files = Array.from({ length: n }, (_, i) => ({ x: W / 2 - spread / 2 + 12 + rnd() * (spread - 24), y: S.y + 16 + rnd() * (S.h - 32), c: COL[i % COL.length], ph: rnd() * 7 }));
     cyc = -1;
   }
   function layout(k) { // a row of fences across the stage, snapped to the grid
-    seed = 7 + k * 31; const fences = [], used = new Set(), n = wide ? 4 : 2, slot = S.w / n;
-    for (let z = 0; z < n; z++) {
+    seed = 7 + k * 31; const fences = [], nf = wide ? 4 : 2, slot = S.w / nf;
+    for (let z = 0; z < nf; z++) {
       const cols = Math.max(2, Math.min(Math.floor((slot - 30) / CELL), 2 + Math.floor(rnd() * 3))), rows = 1 + Math.floor(rnd() * 3);
       const w = cols * CELL + 14, h = HEAD + rows * CELL + 8;
       const x = snap(S.x + z * slot + (slot - w) * (.2 + rnd() * .6)), y = snap(S.y + (S.h - h) * (.15 + rnd() * .7));
       fences.push({ x, y, w, h, cols, rows, name: NAMES[(k * 3 + z) % NAMES.length], s: .3 + [0, 2, 1, 3][z % 4] * .5, files: [] });
     }
-    // files go to the nearest fence with room
-    const order = files.map((f, i) => i).sort(() => rnd() - .5);
-    for (const i of order) {
+    // exactly one scattered file per cell, so every file finds a home and no cell stays empty
+    const n = fences.reduce((a, q) => a + q.cols * q.rows, 0), spread = Math.min(W - 30, S.w + (wide ? 160 : 0));
+    files = Array.from({ length: n }, (_, i) => ({ x: W / 2 - spread / 2 + 12 + rnd() * (spread - 24), y: S.y + 16 + rnd() * (S.h - 32), c: COL[Math.floor(rnd() * COL.length)], ph: rnd() * 7 }));
+    for (const i of files.map((f, i) => i).sort(() => rnd() - .5)) {
       const f = files[i]; let best = null, bd = 1e9;
-      for (const q of fences) if (q.files.length < q.cols * q.rows - (q === fences[0] ? 1 : 0) && !used.has(i)) { const d = Math.hypot(q.x + q.w / 2 - f.x, q.y + q.h / 2 - f.y); if (d < bd) { bd = d; best = q; } }
-      if (best && rnd() < .78) { used.add(i); best.files.push(i); }
+      for (const q of fences) if (q.files.length < q.cols * q.rows) { const d = Math.hypot(q.x + q.w / 2 - f.x, q.y + q.h / 2 - f.y); if (d < bd) { bd = d; best = q; } }
+      best.files.push(i);
     }
+    for (const q of fences) q.files.sort((a, b) => files[a].x - files[b].x); // fill cells from the side the files come from
     return fences;
   }
   function glyph(x, y, c, a, s = 1) { // a little file, like the ones on the desktop
@@ -234,11 +234,12 @@ addEventListener('resize', () => { if (desk.clientWidth !== width) { width = des
     }
     for (let i = 0; i < files.length; i++) {
       const f = files[i], fx = f.x + Math.sin(t * .5 + f.ph) * 6, fy = f.y + Math.cos(t * .4 + f.ph) * 5, h = home.get(i);
-      if (!h) { glyph(fx, fy, f.c, .75, 1.25); continue; }
+      const vis = clamp(c / .5) * (1 - clamp((c - 10.05) / .4));
+      if (!h) { glyph(fx, fy, f.c, .75 * vis, 1.25); continue; }
       const [q, j] = h, tx = q.x + 7 + (j % q.cols) * CELL + CELL / 2, ty = q.y + HEAD + Math.floor(j / q.cols) * CELL + CELL / 2;
       const go = ease(clamp((c - q.s - 1.25 - j * .13) / .55)), back = ease(out), m = go * (1 - back);
       const x = fx + (tx - fx) * m, y = fy + (ty - fy) * m - Math.sin(Math.PI * go) * 26 * (1 - back);
-      glyph(x, y, f.c, .75 + .25 * m, 1.25 - .1 * m);
+      glyph(x, y, f.c, (.75 + .25 * m) * vis, 1.25 - .1 * m);
       const land = c - q.s - 1.25 - j * .13 - .55; if (land > 0 && land < .35) spark(tx, ty, 16, (1 - land / .35) * .8);
     }
     if (!still && visible && !document.hidden) requestAnimationFrame(frame);
