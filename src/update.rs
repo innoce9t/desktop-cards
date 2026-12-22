@@ -28,6 +28,8 @@ thread_local! {
     static LAST:Cell<Option<Instant>>=const{Cell::new(None)};
     static JOB:RefCell<Option<(bool,thread::JoinHandle<String>)>>=const{RefCell::new(None)};
     static READY:RefCell<Option<String>>=const{RefCell::new(None)};
+    /// What the last check found, for the About page.
+    static NEWS:RefCell<String>=const{RefCell::new(String::new())};
 }
 fn root() -> PathBuf {
     layout().with_file_name("updates")
@@ -256,11 +258,44 @@ pub unsafe fn check(manual: bool) {
         alert("Could not start the update check.");
     }
 }
+pub fn checking() -> bool {
+    JOB.with_borrow(|j| j.is_some())
+}
+/// One line for the About page.
+pub fn status() -> String {
+    if checking() {
+        return "Checking GitHub for a new version...".into();
+    }
+    if let Some(tag) = READY.with_borrow(Clone::clone) {
+        return if installed() {
+            format!("{tag} is downloaded. It installs the next time My Fences starts.")
+        } else {
+            format!("{tag} is downloaded. This copy is not in the install folder, so replace it yourself.")
+        };
+    }
+    let news = NEWS.with_borrow(Clone::clone);
+    if !news.is_empty() {
+        news
+    } else if options::get().auto_download {
+        "My Fences checks for updates when it starts and once a day.".into()
+    } else {
+        "Automatic updates are off. Check for updates any time.".into()
+    }
+}
 pub unsafe fn tick() {
     if JOB.with_borrow(|j| j.as_ref().is_some_and(|(_, t)| t.is_finished()))
         && let Some((manual, t)) = JOB.take()
     {
         let result = t.join().unwrap_or_default();
+        NEWS.replace(
+            match result.as_str() {
+                "current" => "You have the latest version.",
+                "checksum" => "The last download was damaged. My Fences will try again later.",
+                r if valid(r) => "",
+                _ => "Could not reach GitHub. My Fences will try again later.",
+            }
+            .into(),
+        );
         if valid(&result) {
             let file = root().join(&result).join("MyFences.exe");
             if signed(&file) {
@@ -274,6 +309,7 @@ pub unsafe fn tick() {
             } else {
                 // Not signed with our key: never keep it where the next start would look.
                 let _ = fs::remove_dir_all(root().join(&result));
+                NEWS.replace("The last download failed verification, so it was removed.".into());
                 if manual {
                     alert("The update failed verification, so it was removed and not installed.");
                 }
@@ -285,6 +321,7 @@ pub unsafe fn tick() {
                 _ => "Could not check for updates. Check your internet connection.",
             });
         }
+        hub::refresh_about();
     }
     if options::get().auto_download
         && LAST

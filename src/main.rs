@@ -994,7 +994,8 @@ fn main() {
             let _ = start.spawn();
             return;
         }
-        if cfg!(debug_assertions) && std::env::var_os("MF_TEST_STOP").is_some() {
+        let preview = cfg!(debug_assertions) && args.iter().any(|a| a == "--preview-dashboard");
+        if cfg!(debug_assertions) && std::env::var_os("MF_TEST_STOP").is_some() && !preview {
             return; // tests of the step above, without touching the real desktop
         }
         desktop::sync(&[]);
@@ -1017,6 +1018,21 @@ fn main() {
         };
         GdiplusStartup(&mut token, &startup, null_mut());
         InitCommonControls();
+        // Debug builds only: the dashboard on its own, for screenshots. No fences, nothing hidden.
+        if preview {
+            let at = args.iter().position(|a| a == "--preview-dashboard").unwrap_or(0);
+            hub::preview(args.get(at + 1).and_then(|p| p.parse().ok()).unwrap_or(0));
+            SetTimer(null_mut(), 0, 250, None);
+            let mut msg = MSG::default();
+            while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+                if msg.message == WM_TIMER && msg.hwnd.is_null() {
+                    update::tick();
+                }
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            return;
+        }
         let class = w("MyFencesPanel");
         let wc = WNDCLASSW {
             style: CS_DBLCLKS,

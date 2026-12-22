@@ -7,7 +7,7 @@ use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
 use windows_sys::Win32::UI::Shell::FOLDERID_Downloads;
 use work::BOOK;
 
-const PAGES: [&str; 8] = [
+const PAGES: [&str; 9] = [
     "Rules",
     "Workspaces",
     "Appearance",
@@ -16,8 +16,14 @@ const PAGES: [&str; 8] = [
     "Privacy",
     "Backups",
     "Settings",
+    "About",
 ];
 const SETTINGS: u8 = 7;
+const ABOUT: u8 = 8;
+const WEBSITE_URL: &str = "https://ahsan.live";
+const COFFEE_URL: &str = "https://ahsan.live/coffee";
+const SOURCE_URL: &str = "https://github.com/innoce9t/my-fences";
+const RELEASES_URL: &str = "https://github.com/innoce9t/my-fences/releases";
 const SLOTS: usize = 140;
 const SWITCHES: usize = 8;
 
@@ -34,7 +40,7 @@ const TERTIARY: u32 = 0x7a7a7a;
 const EDGE: u32 = fluent::argb(22, 0xffffff);
 const SIDEBAR_WIDTH: i32 = 144;
 
-// Control ids. Page buttons are NAV..NAV+8, settings switches CHECK..CHECK+SWITCHES.
+// Control ids. Page buttons are NAV..NAV+9, settings switches CHECK..CHECK+SWITCHES.
 const NAV: usize = 1;
 const RULES: usize = 30;
 const FOLDER: usize = 31;
@@ -71,6 +77,14 @@ const RULE_DOWN: usize = 123;
 const RUN_RULES: usize = 124;
 const BACKUPS: usize = 125;
 const RESTORE_BACKUP: usize = 126;
+// The About page.
+const AUTO_UPDATE: usize = 127;
+const CHECK_UPDATE: usize = 128;
+const UPDATE_STATUS: usize = 129;
+const RELEASES: usize = 130;
+const WEBSITE: usize = 131;
+const COFFEE: usize = 132;
+const SOURCE: usize = 133;
 // The name prompt's controls.
 const PROMPT_EDIT: usize = 70;
 const PROMPT_OK: usize = 71;
@@ -82,6 +96,7 @@ thread_local! {
     static PAGE_OF: Cell<[u8; SLOTS]> = const { Cell::new([255; SLOTS]) };
     static PAGE: Cell<u8> = const { Cell::new(0) };
     static FONT: Cell<HFONT> = const { Cell::new(null_mut()) };
+    static TITLE_FONT: Cell<HFONT> = const { Cell::new(null_mut()) };
     static BRUSHES: Cell<[HBRUSH; 2]> = const { Cell::new([null_mut(); 2]) };
     /// The rounded card painted behind each input and list, per page.
     static CARDS: RefCell<Vec<(u8, [i32; 4])>> = const { RefCell::new(Vec::new()) };
@@ -113,6 +128,7 @@ unsafe fn brushes() -> [HBRUSH; 2] {
 
 fn toggle(id: usize) -> bool {
     id == EXISTING
+        || id == AUTO_UPDATE
         || (CHECK..CHECK + SWITCHES).contains(&id)
         || option(id).is_some_and(|i| options::ROWS[i].choices.is_empty())
 }
@@ -252,6 +268,7 @@ unsafe fn show_page(page: u8) {
         1 => show_workspaces(),
         2 => show_look(),
         SETTINGS => show_settings(),
+        ABOUT => show_about(),
         _ => show_options(page),
     }
 }
@@ -496,6 +513,38 @@ unsafe fn build() {
         SETTINGS,
         "Ctrl+Alt+F  dashboard\nCtrl+Alt+H  hide or show\nCtrl+Alt+Down  peek at the fences above open windows\nCtrl+Alt+P  privacy mode\nCtrl+Alt+D  draw a fence with the left button\nCtrl+Alt+1 to 9  switch to a workspace\nCtrl+Alt+Left / Right  previous or next workspace\nCtrl+Z / Ctrl+Y  undo and redo, with a fence focused",
         [160, 338, 490, 140],
+    );
+
+    // About: the name, icon and version are painted above these (see paint).
+    label(
+        ABOUT,
+        "Groups the files on your Windows desktop into glass fences. Free, works offline and never moves or deletes your files. Open source under the MIT licence.",
+        [160, 96, 490, 40],
+    );
+    add(
+        ABOUT,
+        AUTO_UPDATE,
+        "BUTTON",
+        "Download and install updates automatically",
+        check,
+        [160, 150, 490, 32],
+    );
+    add(ABOUT, UPDATE_STATUS, "STATIC", "", 0, [160, 190, 490, 20]);
+    add(ABOUT, CHECK_UPDATE, "BUTTON", "Check for updates", button, [160, 218, 170, 32]);
+    add(ABOUT, RELEASES, "BUTTON", "What's new", button, [338, 218, 120, 32]);
+    label(ABOUT, "Made by Ahsan Nawazish", [160, 286, 490, 20]);
+    label(
+        ABOUT,
+        "If My Fences saves you time, a coffee helps keep it going.",
+        [160, 308, 490, 20],
+    );
+    add(ABOUT, COFFEE, "BUTTON", "Buy me a coffee", button, [160, 336, 170, 32]);
+    add(ABOUT, WEBSITE, "BUTTON", "ahsan.live", button, [338, 336, 120, 32]);
+    add(ABOUT, SOURCE, "BUTTON", "Source on GitHub", button, [466, 336, 150, 32]);
+    label(
+        ABOUT,
+        "\u{a9} 2026 Ahsan Nawazish. MIT licence.\nNot made or endorsed by Microsoft or Stardock.",
+        [160, 424, 490, 40],
     );
 
     // The pages that come from the options table.
@@ -829,6 +878,24 @@ unsafe fn show_settings() {
     SendMessageW(control(GAP), CB_SETCURSEL, at, 0);
 }
 
+unsafe fn show_about() {
+    set_checked(AUTO_UPDATE, options::get().auto_download);
+    set_text(UPDATE_STATUS, &update::status());
+    set_text(
+        CHECK_UPDATE,
+        if update::checking() { "Checking..." } else { "Check for updates" },
+    );
+}
+/// The About page shows the update check's latest news, if it is open.
+pub unsafe fn refresh_about() {
+    if !WINDOW.get().is_null() && PAGE.get() == ABOUT {
+        show_about();
+    }
+}
+unsafe fn web(url: &str) {
+    ShellExecuteW(WINDOW.get(), null(), w(url).as_ptr(), null(), null(), SW_SHOWNORMAL);
+}
+
 unsafe fn setting(i: usize) {
     let on = checked(CHECK + i);
     if i == 4 || i == 5 {
@@ -983,6 +1050,23 @@ unsafe fn command(id: usize, code: u32) {
             }
         }
         _ if (CHECK..CHECK + SWITCHES).contains(&id) && clicked => setting(id - CHECK),
+        AUTO_UPDATE if clicked => {
+            let on = checked(AUTO_UPDATE);
+            BOOK.with_borrow_mut(|b| b.opt.auto_download = on);
+            work::flush();
+            if on {
+                update::check(false);
+            }
+            show_about();
+        }
+        CHECK_UPDATE if clicked => {
+            update::check(false); // the result shows on this page
+            show_about();
+        }
+        RELEASES if clicked => web(RELEASES_URL),
+        WEBSITE if clicked => web(WEBSITE_URL),
+        COFFEE if clicked => web(COFFEE_URL),
+        SOURCE if clicked => web(SOURCE_URL),
         _ => {}
     }
 }
@@ -1121,6 +1205,37 @@ unsafe fn paint(h: HWND) {
     FillRect(dc, &side, brush);
     DeleteObject(brush);
     let page = PAGE.get();
+    let old = SelectObject(dc, font());
+    SetBkMode(dc, TRANSPARENT as _);
+    // The version, at the foot of the sidebar.
+    let foot = RECT {
+        left: scale(22),
+        top: r.bottom - scale(36),
+        right: side.right - scale(10),
+        bottom: r.bottom - scale(12),
+    };
+    fluent::text(dc, concat!("v", env!("CARGO_PKG_VERSION")), TERTIARY, foot, DT_LEFT);
+    if page == ABOUT {
+        let icon = crate::app_icon(scale(64));
+        DrawIconEx(dc, scale(160), scale(16), icon, scale(64), scale(64), 0, null_mut(), DI_NORMAL);
+        DestroyIcon(icon);
+        if TITLE_FONT.get().is_null() {
+            TITLE_FONT.set(fluent::font(26, 600, fluent::system_font()));
+        }
+        SelectObject(dc, TITLE_FONT.get());
+        let title = RECT { left: scale(240), top: scale(18), right: scale(650), bottom: scale(52) };
+        fluent::text(dc, "My Fences", INK, title, DT_LEFT);
+        SelectObject(dc, font());
+        let line = RECT { left: scale(240), top: scale(52), right: scale(650), bottom: scale(76) };
+        fluent::text(
+            dc,
+            concat!("Version ", env!("CARGO_PKG_VERSION"), " \u{b7} Windows 11, 64-bit"),
+            SECONDARY,
+            line,
+            DT_LEFT,
+        );
+    }
+    SelectObject(dc, old);
     CARDS.with_borrow(|cards| {
         for (_, area) in cards.iter().filter(|(p, _)| *p == page) {
             let [x, y, width, height] = area.map(scale);
@@ -1231,6 +1346,12 @@ pub unsafe fn open(_from: HWND) {
     }
     ShowWindow(WINDOW.get(), SW_SHOWNORMAL);
     SetForegroundWindow(WINDOW.get());
+}
+
+/// Debug builds: open the dashboard on one page.
+pub unsafe fn preview(page: u8) {
+    open(null_mut());
+    show_page(page.min(PAGES.len() as u8 - 1));
 }
 
 /// The rounded card behind the prompt's text box, in 96-dpi units.
