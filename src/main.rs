@@ -2,6 +2,7 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 mod actions;
 mod browse;
+mod chameleon;
 mod chip;
 mod desktop;
 mod draw;
@@ -20,6 +21,7 @@ mod select;
 mod snap;
 mod style;
 mod tools;
+mod update;
 mod wallpaper;
 mod work;
 use serde::{Deserialize, Serialize};
@@ -229,6 +231,7 @@ unsafe fn refresh(h: HWND) {
     SendMessageW(p.list, WM_SETREDRAW, 0, 0);
     SendMessageW(p.list, LVM_DELETEALLITEMS, 0, 0);
     list::view(&p);
+    chameleon::reset(h);
     let icons = style::images(p.list, &p.g);
     for (i, path) in shown.iter().enumerate() {
         let mut info = SHFILEINFOW::default();
@@ -255,6 +258,7 @@ unsafe fn refresh(h: HWND) {
         list::details(&p, i, path);
     }
     let p = get(h).unwrap();
+    chameleon::prepare(&p);
     privacy::update(&p);
     SendMessageW(p.list, WM_SETREDRAW, 1, 0);
     scroll::clip(&p);
@@ -733,7 +737,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, a: usize, b: isize) -> isize {
             let mut moved = p.clone();
             moved.g.bounds = work::monitor_bounds(p.g.bounds);
             tools::position(&moved);
-            style::update(&p);
+            chameleon::repaint(&p);
             // Once the screens have settled, use the places for this setup.
             if work::first() == Some(h) {
                 SetTimer(h, SCREENS, 1500, None);
@@ -833,6 +837,11 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, a: usize, b: isize) -> isize {
         WM_EXITSIZEMOVE => {
             select::end(h);
             roll::dropped(h, SIZED.get());
+            if options::get().chameleon
+                && let Some(now) = get(h)
+            {
+                chameleon::repaint(&now);
+            }
         }
         WM_LBUTTONDOWN => {
             finish(&p, true);
@@ -958,8 +967,18 @@ fn main() {
     if args.iter().any(|a| a == "--quit") {
         std::process::exit(unsafe { quit_running() });
     }
+    if let [flag, file] = &args[..]
+        && flag == "--verify"
+    {
+        std::process::exit(update::verify_command(file));
+    }
     unsafe {
-        let mutex = CreateMutexW(null(), 0, w("Local\\MyFencesDesktop").as_ptr());
+        // A debug build can run beside an installed copy for tests: MF_TEST_INSTANCE names its own lock.
+        let lock = match std::env::var("MF_TEST_INSTANCE") {
+            Result::Ok(id) if cfg!(debug_assertions) => format!("Local\\MyFencesDesktop-{id}"),
+            _ => "Local\\MyFencesDesktop".to_string(),
+        };
+        let mutex = CreateMutexW(null(), 0, w(&lock).as_ptr());
         if !mutex.is_null() && GetLastError() == ERROR_ALREADY_EXISTS {
             let h = FindWindowW(w("MyFencesPanel").as_ptr(), null());
             if std::env::args().any(|s| s == "--settings") {
@@ -969,9 +988,19 @@ fn main() {
             }
             return;
         }
+        // A signed update downloaded last time installs now, before anything is shown.
+        if let Some(mut start) = update::install_waiting(args.iter().any(|a| a == "--updated")) {
+            CloseHandle(mutex);
+            let _ = start.spawn();
+            return;
+        }
+        if cfg!(debug_assertions) && std::env::var_os("MF_TEST_STOP").is_some() {
+            return; // tests of the step above, without touching the real desktop
+        }
         desktop::sync(&[]);
         // Before loading, which compares the screens with last time's.
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
+        CoInitializeEx(null(), COINIT_APARTMENTTHREADED as _);
         let groups = match work::load() {
             Result::Ok(g) => g,
             Err(e) => {
@@ -980,7 +1009,7 @@ fn main() {
             }
         };
         use windows_sys::Win32::{Graphics::GdiPlus::*, System::Com::*};
-        CoInitializeEx(null(), COINIT_APARTMENTTHREADED as _);
+
         let mut token = 0;
         let startup = GdiplusStartupInput {
             GdiplusVersion: 1,
@@ -1046,6 +1075,7 @@ fn main() {
         hiding::restore_icons();
         desktop::sync(&[]);
         desktop::sync_public(None);
+        chameleon::clear();
         KillTimer(null_mut(), timer);
         CoUninitialize();
     }
@@ -1102,6 +1132,28 @@ mod tests {
             assert_eq!(SendMessageW(p.list, LVM_GETITEMCOUNT, 0, 0), 1);
             assert_ne!(SendMessageW(p.list, LVM_GETIMAGELIST, 0, 0), 0);
             assert_eq!(IsWindowVisible(panels[1].list), 0);
+            work::BOOK.with_borrow_mut(|b| {
+                b.opt.chameleon = true;
+                b.opt.reveal_desktop = false;
+            });
+            chameleon::repaint(p);
+            assert_eq!(chameleon::offset(p), 1);
+            let icon_index = || {
+                let mut item = LVITEMW {
+                    mask: LVIF_IMAGE,
+                    ..Default::default()
+                };
+                SendMessageW(p.list, LVM_GETITEMW, 0, &mut item as *mut _ as _);
+                item.iImage
+            };
+            assert_eq!(icon_index(), 2);
+            fade::hold(p.hw);
+            privacy::update(p);
+            assert_eq!(icon_index(), 1);
+            fade::hold(null_mut());
+            work::BOOK.with_borrow_mut(|b| b.opt = options::Options::default());
+            chameleon::repaint(p);
+            assert_eq!(icon_index(), 1);
             rename(p.hw);
             assert_ne!(IsWindowVisible(p.edit), 0);
             SetWindowTextW(p.edit, w("Projects").as_ptr());

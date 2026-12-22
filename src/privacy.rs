@@ -15,6 +15,7 @@ pub fn covered(h: HWND) -> [bool; 3] {
 /// its lParam; picture 0 is the cover.
 pub unsafe fn update(p: &Panel) {
     let [names, icons, _] = covered(p.hw);
+    let offset = chameleon::offset(p);
     for (i, path) in p.shown.iter().enumerate() {
         let mut item = LVITEMW {
             mask: LVIF_IMAGE | LVIF_PARAM,
@@ -24,7 +25,13 @@ pub unsafe fn update(p: &Panel) {
         if SendMessageW(p.list, LVM_GETITEMW, 0, &mut item as *mut _ as isize) == 0 {
             break;
         }
-        let image = if icons { 0 } else { item.lParam as i32 };
+        let image = if icons {
+            0
+        } else if item.lParam > 0 {
+            item.lParam as i32 + offset
+        } else {
+            item.lParam as i32
+        };
         if item.iImage != image {
             item.mask = LVIF_IMAGE;
             item.iImage = image;

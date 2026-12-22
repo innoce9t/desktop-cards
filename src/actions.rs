@@ -219,6 +219,33 @@ unsafe fn shown() -> Vec<HWND> {
     }
     wins
 }
+/// Use the shell icon host as the Win32 owner. Keep WS_POPUP: child windows
+/// would inherit Explorer's coordinate system and lose top-level DWM effects,
+/// shell broadcasts, Peek, and FindWindow-based single-instance activation.
+unsafe fn own(h: HWND, host: HWND) {
+    if GetWindow(h, GW_OWNER) != host {
+        SetWindowLongPtrW(h, GWLP_HWNDPARENT, host as isize);
+    }
+}
+unsafe fn attach(host: HWND) {
+    let shell = GetShellWindow();
+    let mut pid = 0;
+    let mut shell_pid = 0;
+    GetWindowThreadProcessId(host, &mut pid);
+    GetWindowThreadProcessId(shell, &mut shell_pid);
+    let owner = if options::get().native_anchor
+        && pid != 0
+        && pid == shell_pid
+        && !FindWindowExW(host, null_mut(), w("SHELLDLL_DefView").as_ptr(), null()).is_null()
+    {
+        host
+    } else {
+        null_mut()
+    };
+    for h in PANELS.with_borrow(|v| v.iter().map(|p| p.hw).collect::<Vec<_>>()) {
+        own(h, owner);
+    }
+}
 /// Put every fence back on the desktop, also one that has the focus.
 pub unsafe fn lower() {
     anchor(desktop_host(), &shown());
@@ -227,13 +254,22 @@ pub unsafe fn tick() {
     if work::BUSY.get() || hiding::peeking() {
         return;
     }
+    let host = desktop_host();
+    if host.is_null() {
+        chameleon::clear();
+        return;
+    }
+    chameleon::tick(host);
+    if PANELS.with_borrow(|v| v.iter().any(|p| IsWindow(p.hw) == 0)) {
+        let hidden = work::HIDDEN.get();
+        work::rebuild(work::groups());
+        hiding::set(hidden);
+        return;
+    }
+    attach(host);
     let wins = shown();
     let fg = GetForegroundWindow();
     if wins.contains(&fg) || !GetCapture().is_null() {
-        return;
-    }
-    let host = desktop_host();
-    if host.is_null() {
         return;
     }
     for &h in &wins {
@@ -465,6 +501,15 @@ mod tests {
                     null(),
                 )
             };
+            let owner = window(null_mut());
+            let pop = window(null_mut());
+            own(pop, owner);
+            assert_eq!(GetWindow(pop, GW_OWNER), owner);
+            assert_eq!(GetAncestor(pop, GA_ROOT), pop);
+            own(pop, null_mut());
+            assert!(GetWindow(pop, GW_OWNER).is_null());
+            DestroyWindow(pop);
+            DestroyWindow(owner);
             let parent = window(null_mut());
             let host = window(parent);
             let app = window(parent);

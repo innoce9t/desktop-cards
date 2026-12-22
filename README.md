@@ -1,6 +1,6 @@
 # My Fences
 
-Your Windows 11 desktop, in order. My Fences groups the files on your desktop into neat glass fences. It is one small program written in Rust, works fully offline and has no AI features.
+Your Windows 11 desktop, in order. My Fences groups the files on your desktop into neat glass fences. It is one small program written in Rust, works offline and has no AI features. Automatic update checks use GitHub and can be turned off.
 
 **[See it and try a small demo](https://ahsan.live/myfences/)** · **[Watch the 51-second story](https://ahsan.live/myfences/#story)**
 
@@ -23,6 +23,28 @@ To remove it: `powershell -c "irm https://raw.githubusercontent.com/innoce9t/my-
 ![Files on a messy desktop sorting into fences](assets/tidy.webp)
 
 *An animation of drawing a fence and letting rules sort the rest.*
+
+## Two-fence starter
+
+On a new installation, **Applications** and **Files and Folders** appear along the right side of the primary work area. My Fences groups the visible items on your personal Desktop once and hides their originals while managed. Folder shortcuts go with files. New shared Public Desktop items stay outside the starter to avoid changing other accounts.
+
+To try this with an existing layout, right-click a fence and select **Workspace → New from two-fence template**. This creates a separate workspace. Fences shown everywhere stay shared. The template includes previously managed Desktop shortcuts, including managed public ones. Use rules for ongoing automatic sorting.
+
+## Chameleon and desktop anchoring
+
+Right-click a fence and select **Chameleon → Enable Chameleon**. Choose an opacity from 0% to 100% in 10% steps and apply it to fences, loose icons, or both. Hover and active desktop reveals work independently. **Exclude this fence** keeps its regular look. Peek temporarily restores full visibility. If you set 0% with both reveals disabled, use the tray menu to turn Chameleon off.
+
+Fences use the local wallpaper color for icon tint and fade the entire panel. Loose icons blend through a click-through layer painted by Windows. Third-party live wallpaper or desktop replacements may look different. With multiple backgrounds the tint assumes the system wallpaper fills each monitor.
+
+**Native desktop anchoring** is on by default. My Fences uses the Explorer icon host as the Win32 owner of each popup and keeps the panel above the desktop. Turning it off uses window ordering alone.
+
+## Updates
+
+My Fences checks GitHub for a new release when it starts and once a day while it runs. It downloads it in the background to `%LOCALAPPDATA%\MyFences\updates`, and installs it the next time My Fences starts, for example after a restart of your PC. Your fences and settings stay as they are. Turn this off under **Updates → Automatically download updates**; **Check now** works either way.
+
+An update is installed only if it is signed with the My Fences release key, whose public half is built into the app, so a changed or damaged download is never run. A copy you keep outside the install folder is never replaced; it tells you where the new version is.
+
+For maintainers: pushing a tag that matches Cargo.toml, such as `v1.1.0`, runs [the release workflow](.github/workflows/release.yml). A GitHub-hosted runner tests and builds the app, signs it with the `MF_SIGNING_KEY` repository secret, checks that signature with the app it just built, adds a GitHub provenance attestation, and publishes MyFences.exe with its `.sha256`, `.sig` and `.jsonl` files. These are not a Windows Authenticode certificate.
 
 ## Upgrading from 0.2
 
@@ -88,7 +110,7 @@ Apps such as rustyfiles keep a full-screen window just above the Windows desktop
 - If the app crashes while loose icons are hidden, start it again to bring them back.
 - Color and brightness have no effect on "Soft blur" glass while you point at it; Windows ignores them there.
 - Draw and double-click gestures use a mouse hook, and may miss when an app running as administrator is in front.
-- Fences stay above the desktop by restacking. After Show Desktop, click the tray icon if one is covered.
+- If Explorer is unavailable, native ownership waits for it to return. Click the tray icon to bring covered fences forward.
 - Title emoji are drawn in one color.
 
 ## Development
@@ -97,6 +119,7 @@ Stable Rust, Windows x64 MSVC toolchain.
 
 ```powershell
 cargo test --release
+./tests/update.ps1
 cargo build --release
 ```
 

@@ -163,16 +163,19 @@ addEventListener('resize', () => { if (desk.clientWidth !== width) { width = des
   const ACC = '255,180,135';
   const COL = ['#f08a5d', '#5b8def', '#3fae7a', '#e25b5b', '#9a7bea', '#e7b93f', '#9aa0ad', '#e072b0'];
   const NAMES = ['Work', 'Photos', 'Papers', 'Downloads', 'Projects', 'Invoices', 'Music', 'Screenshots'];
-  let W = 0, H = 0, wide = true, files = [], plan = null, cyc = -1, seed = 3, visible = true;
+  let W = 0, H = 0, wide = true, files = [], plan = null, cyc = -1, seed = 3, visible = true, running = false, dots = null;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (t) => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
   const snap = (v) => Math.round(v / G) * G;
   let S = { x: 0, y: 0, w: 0, h: 0 };
+  const base = (x, y) => .1 * Math.max(0, 1 - Math.hypot((x - W / 2) / (W * .62), (y - S.y - S.h / 2) / (H * .9)));
   function size() { // the canvas covers the top of the page; the fences form inside the stage above the headline
     const r = main.getBoundingClientRect(), k = stage.getBoundingClientRect();
     W = main.clientWidth; S = { x: k.left - r.left, y: k.top - r.top, w: k.width, h: k.height }; H = Math.ceil(S.y + S.h + 60); cv.style.height = `${H}px`;
     const dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     wide = S.w >= 700; seed = 3;
+    dots = new OffscreenCanvas(cv.width, cv.height); const d = dots.getContext('2d'); d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (let y = G / 2; y < H; y += G) for (let x = G / 2; x < W; x += G) { d.fillStyle = `rgba(255,255,255,${base(x, y)})`; d.fillRect(x - .7, y - .7, 1.4, 1.4); }
     cyc = -1;
   }
   function layout(k) { // a row of fences across the stage, snapped to the grid
@@ -204,11 +207,15 @@ addEventListener('resize', () => { if (desk.clientWidth !== width) { width = des
     if (k !== cyc) { cyc = k; plan = layout(k); }
     ctx.clearRect(0, 0, W, H);
     const out = clamp((c - 8.8) / 1.2), live = (q) => clamp((c - q.s) / .75);
-    // the dotted grid, brighter near the edges being drawn
-    for (let y = G / 2; y < H; y += G) for (let x = G / 2; x < W; x += G) {
-      let a = .1 * Math.max(0, 1 - Math.hypot((x - W / 2) / (W * .62), (y - S.y - S.h / 2) / (H * .9)));
-      for (const q of plan) { const e = ease(live(q)), qx = q.x + q.w * e, qy = q.y + q.h * e; if (e > 0 && x > q.x - G && x < qx + G && y > q.y - G && y < qy + G) { const edge = Math.min(Math.abs(x - q.x), Math.abs(x - qx), Math.abs(y - q.y), Math.abs(y - qy)); a = Math.max(a, .05 + .3 * Math.max(0, 1 - edge / 30) * (1 - out) * (1 - clamp((c - q.s - 1.5) / 1))); } }
-      ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fillRect(x - .7, y - .7, 1.4, 1.4);
+    // the dotted grid, and brighter dots near the edges of each fence being drawn
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(dots, 0, 0); ctx.restore();
+    for (const q of plan) {
+      const e = ease(live(q)), fade = (1 - out) * (1 - clamp((c - q.s - 1.5) / 1)); if (e <= 0 || fade <= 0) continue;
+      const qx = q.x + q.w * e, qy = q.y + q.h * e, gx = (v) => Math.floor((v - G / 2) / G) * G + G / 2;
+      for (let y = gx(q.y - G) + G; y < qy + G; y += G) for (let x = gx(q.x - G) + G; x < qx + G; x += G) {
+        const edge = Math.min(Math.abs(x - q.x), Math.abs(x - qx), Math.abs(y - q.y), Math.abs(y - qy)), a = .05 + .3 * Math.max(0, 1 - edge / 30) * fade;
+        if (a > base(x, y)) { ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fillRect(x - .7, y - .7, 1.4, 1.4); }
+      }
     }
     const home = new Map();
     for (const q of plan) {
@@ -234,7 +241,7 @@ addEventListener('resize', () => { if (desk.clientWidth !== width) { width = des
     }
     for (let i = 0; i < files.length; i++) {
       const f = files[i], fx = f.x + Math.sin(t * .5 + f.ph) * 6, fy = f.y + Math.cos(t * .4 + f.ph) * 5, h = home.get(i);
-      const vis = clamp(c / .5) * (1 - clamp((c - 10.05) / .4));
+      const vis = clamp(c / .5) * (1 - clamp((c - (T - .45)) / .4));
       if (!h) { glyph(fx, fy, f.c, .75 * vis, 1.25); continue; }
       const [q, j] = h, tx = q.x + 7 + (j % q.cols) * CELL + CELL / 2, ty = q.y + HEAD + Math.floor(j / q.cols) * CELL + CELL / 2;
       const go = ease(clamp((c - q.s - 1.25 - j * .13) / .55)), back = ease(out), m = go * (1 - back);
@@ -242,15 +249,17 @@ addEventListener('resize', () => { if (desk.clientWidth !== width) { width = des
       glyph(x, y, f.c, (.75 + .25 * m) * vis, 1.25 - .1 * m);
       const land = c - q.s - 1.25 - j * .13 - .55; if (land > 0 && land < .35) spark(tx, ty, 16, (1 - land / .35) * .8);
     }
-    if (!still && visible && !document.hidden) requestAnimationFrame(frame);
+    running = !still && visible && !document.hidden;
+    if (running) requestAnimationFrame(frame);
   }
+  const start = () => { if (!running && !still && visible && !document.hidden) { running = true; requestAnimationFrame(frame); } };
   size();
+  addEventListener('resize', () => { size(); if (still) frame(0); });
   if (still) frame(0);
   else {
-    addEventListener('resize', () => { size(); });
-    new IntersectionObserver(([e]) => { const was = visible; visible = e.isIntersecting; if (visible && !was) requestAnimationFrame(frame); }).observe(cv);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && visible) requestAnimationFrame(frame); });
-    requestAnimationFrame(frame);
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; start(); }).observe(cv);
+    document.addEventListener('visibilitychange', start);
+    start();
   }
   addEventListener('load', () => { size(); if (still) frame(0); }); // fonts and images can move things
 }

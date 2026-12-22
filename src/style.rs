@@ -60,7 +60,7 @@ pub unsafe fn background(h: HWND, dc: HDC, rect: RECT, g: &Group) {
     }
     // A glass group that is fading is drawn flat in the color of its glass; without
     // glass (light theme), a solid surface.
-    let owner = if GetParent(h).is_null() {
+    let owner = if GetWindowLongPtrW(h, GWL_STYLE) as u32 & WS_CHILD == 0 {
         h
     } else {
         GetParent(h)
@@ -234,7 +234,7 @@ fn tinted(p: u32, color: u32) -> u32 {
     let mix = |c: u32| (c * light / 256).min(255);
     alpha << 24 | mix(color >> 16 & 255) << 16 | mix(color >> 8 & 255) << 8 | mix(color & 255)
 }
-unsafe fn recolor(icon: HICON, size: i32, color: u32) -> HICON {
+pub unsafe fn recolor(icon: HICON, size: i32, color: u32) -> HICON {
     let info = BITMAPINFO {
         bmiHeader: header(size),
         ..Default::default()

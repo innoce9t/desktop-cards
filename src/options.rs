@@ -5,6 +5,14 @@ use super::*;
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(default)]
 pub struct Options {
+    pub native_anchor: bool,
+    pub auto_download: bool,
+    pub chameleon: bool,
+    /// 0 all, 1 fences only, 2 loose icons only.
+    pub blend_scope: u8,
+    pub blend_opacity: u8,
+    pub reveal_hover: bool,
+    pub reveal_desktop: bool,
     /// Fences can roll up to their title.
     pub roll: bool,
     /// Double-clicking the title rolls it up or down.
@@ -38,6 +46,13 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
+            native_anchor: true,
+            auto_download: true,
+            chameleon: false,
+            blend_scope: 0,
+            blend_opacity: 40,
+            reveal_hover: true,
+            reveal_desktop: true,
             roll: true,
             roll_click: true,
             dock: true,

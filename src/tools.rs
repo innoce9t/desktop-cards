@@ -95,6 +95,40 @@ pub unsafe fn options(m: HMENU, g: &Group) {
     ] {
         entry(space, id, label, id == 407 && options::get().privacy)
     }
+    entry(space, 800, "New from two-fence template", false);
+    let opt = options::get();
+    let blend = submenu(m, "Chameleon");
+    entry(blend, 801, "Enable Chameleon", opt.chameleon);
+    let level = submenu(blend, "Icon opacity");
+    for i in 0..=10 {
+        entry(
+            level,
+            810 + i,
+            &format!("{}%", 10 * i),
+            opt.blend_opacity as usize == 10 * i,
+        )
+    }
+    for (i, name) in [
+        "All desktop icons and fences",
+        "Fences only",
+        "Loose icons only",
+    ]
+    .iter()
+    .enumerate()
+    {
+        entry(blend, 821 + i, name, opt.blend_scope as usize == i)
+    }
+    line(blend);
+    entry(blend, 802, "Full color on fence hover", opt.reveal_hover);
+    entry(
+        blend,
+        803,
+        "Full color while using the desktop",
+        opt.reveal_desktop,
+    );
+    entry(blend, 804, "Exclude this fence", g.extra.skip_chameleon);
+    update::menu(m);
+    entry(m, 805, "Native desktop anchoring", opt.native_anchor);
     entry(m, 400, "Dashboard\tCtrl+Alt+F", false);
     line(m);
 }
@@ -132,6 +166,41 @@ pub unsafe fn appearance(m: HMENU, g: &Group) {
 }
 pub unsafe fn execute(h: HWND, id: i32) {
     match id {
+        830 => {
+            BOOK.with_borrow_mut(|b| b.opt.auto_download = !b.opt.auto_download);
+            work::flush();
+            return;
+        }
+        831 => return update::check(true),
+        832 => return update::open(h),
+        800 => {
+            work::starter_space();
+            hub::reload();
+            return;
+        }
+        801..=805 | 810..=823 => {
+            if id == 804 {
+                change(h, |g| g.extra.skip_chameleon = !g.extra.skip_chameleon);
+            } else {
+                BOOK.with_borrow_mut(|b| {
+                    let o = &mut b.opt;
+                    match id {
+                        801 => o.chameleon = !o.chameleon,
+                        802 => o.reveal_hover = !o.reveal_hover,
+                        803 => o.reveal_desktop = !o.reveal_desktop,
+                        805 => o.native_anchor = !o.native_anchor,
+                        810..=820 => o.blend_opacity = (id - 810) as u8 * 10,
+                        _ => o.blend_scope = (id - 821) as u8,
+                    }
+                });
+                work::flush();
+            }
+            for p in PANELS.with_borrow(|v| v.clone()) {
+                chameleon::repaint(&p);
+            }
+            actions::tick();
+            return;
+        }
         400 => return hub::open(h),
         401 | 402 => return work::history(id == 402),
         404 => return work::hide(),
@@ -687,6 +756,7 @@ pub unsafe fn tick() {
         return;
     }
     hiding::tick();
+    update::tick();
     if LAST
         .get()
         .is_some_and(|t| t.elapsed() < Duration::from_secs(2))

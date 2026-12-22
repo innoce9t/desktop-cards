@@ -17,6 +17,7 @@ pub struct Tab {
 #[derive(Default, Debug, Serialize, Deserialize, Clone, PartialEq)]
 #[serde(default)]
 pub struct Extra {
+    pub skip_chameleon: bool,
     pub tabs: Vec<Tab>,
     pub active: usize,
     pub sort: i32,
@@ -730,9 +731,20 @@ fn path() -> PathBuf {
 }
 pub fn load() -> io::Result<Vec<Group>> {
     let old = layout().with_file_name("workspaces-v1.json");
+    let first = !cfg!(test)
+        && !path().try_exists()?
+        && !old.try_exists()?
+        && !layout().try_exists()?
+        && !path().with_extension("bak").try_exists()?;
     let mut b = Book::load(&path(), &old, &layout())?;
+    if first {
+        b.spaces[0].groups = unsafe { starter() };
+    }
     if !cfg!(test) {
         b.adapt(&screens());
+    }
+    if first {
+        b.store(&path())?;
     }
     let groups = b.spaces[b.active].groups.clone();
     LOOK.replace(b.look.clone());
@@ -806,6 +818,9 @@ pub unsafe fn rebuild(gs: Vec<Group>) {
     }
 }
 unsafe fn dispose(p: &Panel) {
+    if IsWindow(p.hw) == 0 {
+        return;
+    }
     let icons = SendMessageW(p.list, LVM_SETIMAGELIST, 0, 0);
     if icons != 0 {
         ImageList_Destroy(icons);
@@ -863,6 +878,108 @@ pub unsafe fn cycle(forward: bool) {
     } else {
         (i + n - 1) % n
     })
+}
+fn template(area: [i32; 4]) -> [Group; 2] {
+    let [x, y, w, h] = area;
+    let inset = (w / 80).clamp(0, 24);
+    let width = 442.min(w - 2 * inset);
+    let gap = (h / 14).min(74);
+    let top = (h / 13).min(80);
+    let height = ((h - top - gap - 10) / 2).min(426);
+    let mut groups = [Group::plain(0), Group::plain(1)];
+    for (i, g) in groups.iter_mut().enumerate() {
+        g.name = ["Applications", "Files and Folders"][i].into();
+        g.bounds = [
+            x + w - width - inset,
+            y + top + i as i32 * (height + gap),
+            width,
+            height,
+        ];
+        g.size = 32;
+        g.extra.spacing = -10;
+    }
+    groups
+}
+fn application(path: &Path, folder: bool) -> bool {
+    !folder
+        && matches!(
+            path.extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase()
+                .as_str(),
+            "lnk" | "url" | "appref-ms" | "exe" | "com" | "msc" | "bat" | "cmd" | "msi"
+        )
+}
+unsafe fn starter() -> Vec<Group> {
+    let mut r = RECT::default();
+    if SystemParametersInfoW(SPI_GETWORKAREA, 0, (&mut r as *mut RECT).cast(), 0) == 0 {
+        r.right = GetSystemMetrics(SM_CXSCREEN);
+        r.bottom = GetSystemMetrics(SM_CYSCREEN);
+    }
+    let mut groups = template([r.left, r.top, r.right - r.left, r.bottom - r.top]);
+    // Include already fenced Desktop files when applying the template again:
+    // their hidden attribute excludes them from an ordinary scan.
+    if let Some(path) = tools::known(&FOLDERID_Desktop) {
+        let mut items = scan(&Tab {
+            path: path.clone(),
+            filter: String::new(),
+        })
+        .unwrap_or_default();
+        let public = tools::known(&FOLDERID_PublicDesktop).map(PathBuf::from);
+        let mut shared = BTreeSet::new();
+        for g in self::groups() {
+            for item in g.items {
+                if g.extra.everywhere {
+                    shared.insert(item);
+                    continue;
+                }
+                let p = Path::new(&item);
+                // Preserve already managed public shortcuts without enrolling
+                // new machine-wide items or requesting elevation on first run.
+                if (p.parent() == Some(Path::new(&path))
+                    || (g.hide
+                        && public
+                            .as_deref()
+                            .is_some_and(|root| p.parent() == Some(root))))
+                    && p.exists()
+                {
+                    items.push(item);
+                }
+            }
+        }
+        items.retain(|p| !shared.contains(p));
+        items.sort_unstable();
+        items.dedup();
+        for item in items {
+            let p = Path::new(&item);
+            let folder = p.is_dir()
+                || (item.to_ascii_lowercase().ends_with(".lnk")
+                    && shortcut(&item).is_some_and(|t| Path::new(&t).is_dir()));
+            groups[usize::from(!application(p, folder))].add(item);
+        }
+    }
+    groups.into()
+}
+pub unsafe fn starter_space() {
+    let mut space = Space::new("Desktop");
+    space.groups = starter();
+    BOOK.with_borrow_mut(|b| b.spaces.push(space));
+    switch(count() - 1)
+}
+#[cfg(test)]
+#[test]
+fn starter_layout_and_types() {
+    for [x, y, w, h] in [[0, 0, 1920, 1015], [-1280, 20, 1280, 680], [0, 0, 800, 560]] {
+        let [a, b] = template([x, y, w, h]);
+        assert_ne!(a.extra.id, b.extra.id);
+        assert_eq!(a.bounds[0], b.bounds[0]);
+        assert!(a.bounds[0] >= x && a.bounds[0] + a.bounds[2] <= x + w);
+        assert!(a.bounds[1] + a.bounds[3] < b.bounds[1] && b.bounds[1] + b.bounds[3] <= y + h);
+    }
+    assert!(application(Path::new("Editor.LNK"), false));
+    assert!(!application(Path::new("Docs.lnk"), true));
+    assert!(!application(Path::new("Notes.pdf"), false));
 }
 pub unsafe fn new_space(name: &str) {
     BOOK.with_borrow_mut(|b| b.spaces.push(Space::new(name)));

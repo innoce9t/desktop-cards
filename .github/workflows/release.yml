@@ -1,0 +1,53 @@
+name: Signed Windows release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check release version
+        run: |
+          $version = (cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw 'Tag must match Cargo.toml' }
+      - run: cargo test --locked --release
+      - run: ./tests/update.ps1
+      - run: cargo build --locked --release
+      - name: Package
+        run: |
+          Copy-Item target/release/my-fences.exe MyFences.exe
+          (Get-FileHash MyFences.exe -Algorithm SHA256).Hash | Set-Content MyFences.exe.sha256 -Encoding ascii
+      - name: Sign for the in-app updater
+        env:
+          MF_SIGNING_KEY: ${{ secrets.MF_SIGNING_KEY }}
+        run: |
+          if (-not $env:MF_SIGNING_KEY) { throw 'Add the MF_SIGNING_KEY repository secret' }
+          $blob = [Convert]::FromBase64String($env:MF_SIGNING_KEY.Trim())
+          $key = [Security.Cryptography.CngKey]::Import($blob, [Security.Cryptography.CngKeyBlobFormat]::EccPrivateBlob)
+          $ec = [Security.Cryptography.ECDsaCng]::new($key)
+          $exe = Join-Path $PWD 'MyFences.exe'
+          [IO.File]::WriteAllBytes("$exe.sig", $ec.SignData([IO.File]::ReadAllBytes($exe), [Security.Cryptography.HashAlgorithmName]::SHA256))
+          # The app checks it with the key built into it, so a wrong secret fails here, not on users' PCs.
+          $check = Start-Process $exe -ArgumentList '--verify', "`"$exe`"" -Wait -PassThru
+          if ($check.ExitCode -ne 0) { throw 'MF_SIGNING_KEY does not match the public key in src/update.rs' }
+      - uses: actions/attest@v4
+        id: sign
+        with:
+          subject-path: MyFences.exe
+          create-storage-record: false
+      - name: Verify provenance and publish
+        env:
+          BUNDLE: ${{ steps.sign.outputs.bundle-path }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Copy-Item -LiteralPath $env:BUNDLE -Destination MyFences.exe.jsonl
+          gh attestation verify MyFences.exe --bundle MyFences.exe.jsonl --repo $env:GITHUB_REPOSITORY --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/release.yml" --source-ref $env:GITHUB_REF --deny-self-hosted-runners
+          if ($LASTEXITCODE) { throw 'Provenance verification failed' }
+          gh release create $env:GITHUB_REF_NAME MyFences.exe MyFences.exe.sha256 MyFences.exe.sig MyFences.exe.jsonl --verify-tag --generate-notes

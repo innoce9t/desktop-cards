@@ -21,13 +21,16 @@ pub fn idle(g: &Group) -> u8 {
 /// From the mouse hook, on every move: a rectangle test, and a message only
 /// when the group under the pointer changes.
 pub unsafe fn moved(p: POINT) {
+    let hit = GetAncestor(WindowFromPoint(p), GA_ROOT);
     let found = PANELS
         .with(|v| {
             v.try_borrow().ok().and_then(|v| {
                 let over = |h: HWND| {
                     let mut r = RECT::default();
                     GetWindowRect(h, &mut r);
-                    IsWindowVisible(h) != 0 && PtInRect(&r, p) != 0
+                    IsWindowVisible(h) != 0
+                        && PtInRect(&r, p) != 0
+                        && (hit == h || (current(h) == 0 && hit == actions::desktop_host()))
                 };
                 // An open rolled-up fence may cover others.
                 let open = roll::opened();
@@ -63,13 +66,19 @@ pub fn hot(h: HWND) -> bool {
     !h.is_null() && (HOT.get() == h || HELD.get() == h)
 }
 
+pub fn held(h: HWND) -> bool {
+    HELD.get() == h
+}
+
 unsafe fn target(p: &Panel) -> u8 {
-    if hot(p.hw) || IsWindowVisible(p.edit) != 0 || hiding::peeking() {
-        255
+    let blend = chameleon::visibility(p);
+    let ordinary = if hot(p.hw) || IsWindowVisible(p.edit) != 0 || hiding::peeking() {
+        100
     } else {
         let away = hiding::away().unwrap_or(100);
-        (idle(&p.g).min(away) as u32 * 255 / 100) as u8
-    }
+        idle(&p.g).min(away)
+    };
+    (ordinary.min(blend) as u32 * 255 / 100) as u8
 }
 
 unsafe fn current(h: HWND) -> u8 {
@@ -145,6 +154,11 @@ pub unsafe fn settle(p: &Panel) {
 
 /// Start fading towards the right visibility.
 pub unsafe fn start(h: HWND) {
+    if options::get().chameleon
+        && let Some(p) = get(h)
+    {
+        privacy::update(&p);
+    }
     SetTimer(h, TIMER, 15, None);
 }
 

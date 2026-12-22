@@ -102,6 +102,7 @@ pub unsafe fn peek() {
     if PEEK.get().is_some() {
         return end_peek();
     }
+    chameleon::clear();
     PEEK.set(Some(Instant::now()));
     BEFORE.set(GetForegroundWindow());
     let all = PANELS.with_borrow(|v| v.iter().map(|p| p.hw).collect::<Vec<_>>());
@@ -171,7 +172,13 @@ pub unsafe fn tick() {
     // Between two windows there may be none in front; wait for the next one.
     if !front.is_null() {
         let away = !desktop(front);
-        if AWAY.replace(away) != away && options::get().away < 100 {
+        if away != AWAY.get() {
+            let mut cursor = POINT::default();
+            if GetCursorPos(&mut cursor) != 0 {
+                fade::moved(cursor);
+            }
+        }
+        if AWAY.replace(away) != away && (options::get().away < 100 || options::get().chameleon) {
             for h in PANELS.with_borrow(|v| v.iter().map(|p| p.hw).collect::<Vec<_>>()) {
                 fade::start(h);
             }
