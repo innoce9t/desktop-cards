@@ -543,8 +543,8 @@ unsafe fn build() {
     add(ABOUT, SOURCE, "BUTTON", "Source on GitHub", button, [466, 336, 150, 32]);
     label(
         ABOUT,
-        "\u{a9} 2026 Ahsan Nawazish. MIT licence.\nNot made or endorsed by Microsoft or Stardock.",
-        [160, 424, 490, 40],
+        "\u{a9} 2026 Ahsan Nawazish. MIT licence.",
+        [160, 440, 490, 20],
     );
 
     // The pages that come from the options table.
