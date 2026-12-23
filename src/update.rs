@@ -177,7 +177,7 @@ pub fn install_waiting(after_update: bool) -> Option<Command> {
     let me = std::env::current_exe().ok()?;
     let old = me.with_file_name("MyFences.old.exe");
     let _ = fs::remove_file(&old); // left by the last update
-    if cfg!(test) || !installed() {
+    if cfg!(test) || store::ON || !installed() {
         return None;
     }
     let (tag, file) = staged()?;
@@ -234,6 +234,9 @@ fn ready_text(tag: &str) -> String {
     }
 }
 pub unsafe fn menu(m: HMENU) {
+    if store::ON {
+        return;
+    }
     let updates = actions::submenu(m, "Updates");
     actions::entry(
         updates,
@@ -272,7 +275,7 @@ pub unsafe fn open(h: HWND) {
     }
 }
 pub unsafe fn check(manual: bool) {
-    if cfg!(test) {
+    if cfg!(test) || store::ON {
         return;
     }
     if JOB.with_borrow_mut(|j| {

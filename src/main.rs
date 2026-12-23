@@ -21,6 +21,7 @@ mod scroll;
 mod select;
 mod snap;
 mod stack;
+mod store;
 mod style;
 mod tools;
 mod update;
@@ -760,7 +761,14 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, a: usize, b: isize) -> isize {
     };
     match msg {
         WM_PAINT => paint(h, &p),
-        WM_ENDSESSION if a != 0 => desktop::sync(&[]),
+        WM_ENDSESSION if a != 0 => {
+            desktop::sync(&[]);
+            // Only this app has to close, for an update or its removal: exit as the
+            // tray menu does, which puts every icon back.
+            if b as u32 & ENDSESSION_CLOSEAPP != 0 {
+                PostQuitMessage(0);
+            }
+        }
         // Keep groups on screen when a monitor is unplugged or resized. The
         // saved position is left alone, so plugging it back restores it.
         WM_DISPLAYCHANGE => {
@@ -1036,6 +1044,7 @@ fn main() {
         if update::installed() {
             tools::new_name();
         }
+        store::restart_after_update();
         desktop::sync(&[]);
         // Before loading, which compares the screens with last time's.
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);

@@ -487,28 +487,38 @@ unsafe fn build() {
     .iter()
     .enumerate()
     {
+        // The Store version cannot add a desktop menu entry, so that row closes up.
+        if store::ON && i == 5 {
+            continue;
+        }
+        let row = i as i32 - (store::ON && i > 5) as i32;
         add(
             SETTINGS,
             CHECK + i,
             "BUTTON",
             s,
             check,
-            [160, 12 + i as i32 * 36, 490, 32],
+            [160, 12 + row * 36, 490, 32],
         );
     }
-    label(SETTINGS, "Space between snapped cards", [160, 310, 230, 20]);
+    let up = if store::ON { 36 } else { 0 };
+    label(
+        SETTINGS,
+        "Space between snapped cards",
+        [160, 310 - up, 230, 20],
+    );
     add(
         SETTINGS,
         GAP,
         "COMBOBOX",
         "",
         CBS_DROPDOWNLIST as u32 | WS_VSCROLL,
-        [400, 302, 140, 300],
+        [400, 302 - up, 140, 300],
     );
     label(
         SETTINGS,
         "Ctrl+Alt+F  dashboard\nCtrl+Alt+H  hide or show\nCtrl+Alt+Down  show the cards on top of open windows\nCtrl+Alt+P  privacy mode\nCtrl+Alt+D  draw a card with the left button\nCtrl+Alt+1 to 9  switch to a workspace\nCtrl+Alt+Left / Right  previous or next workspace\nCtrl+Z / Ctrl+Y  undo and redo, with a card focused",
-        [160, 338, 490, 140],
+        [160, 338 - up, 490, 140],
     );
 
     // About: the name, icon and version are painted above these (see paint).
@@ -517,30 +527,42 @@ unsafe fn build() {
         "A free desktop icon organizer for Windows 11. It works offline and never moves or deletes your files.",
         [160, 96, 490, 40],
     );
-    add(
-        ABOUT,
-        AUTO_UPDATE,
-        "BUTTON",
-        "Download and install updates automatically",
-        check,
-        [160, 150, 490, 32],
-    );
-    add(ABOUT, UPDATE_STATUS, "STATIC", "", 0, [160, 190, 490, 20]);
-    add(
-        ABOUT,
-        CHECK_UPDATE,
-        "BUTTON",
-        "Check for updates",
-        button,
-        [160, 218, 170, 32],
-    );
+    if store::ON {
+        label(
+            ABOUT,
+            "The Microsoft Store keeps this app up to date.",
+            [160, 156, 490, 20],
+        );
+    } else {
+        add(
+            ABOUT,
+            AUTO_UPDATE,
+            "BUTTON",
+            "Download and install updates automatically",
+            check,
+            [160, 150, 490, 32],
+        );
+        add(ABOUT, UPDATE_STATUS, "STATIC", "", 0, [160, 190, 490, 20]);
+        add(
+            ABOUT,
+            CHECK_UPDATE,
+            "BUTTON",
+            "Check for updates",
+            button,
+            [160, 218, 170, 32],
+        );
+    }
     add(
         ABOUT,
         RELEASES,
         "BUTTON",
         "What's new",
         button,
-        [338, 218, 120, 32],
+        if store::ON {
+            [160, 184, 120, 32]
+        } else {
+            [338, 218, 120, 32]
+        },
     );
     label(ABOUT, "Made by Ahsan Nawazish", [160, 286, 490, 20]);
     label(
@@ -915,6 +937,9 @@ unsafe fn show_settings() {
 }
 
 unsafe fn show_about() {
+    if store::ON {
+        return;
+    }
     set_checked(AUTO_UPDATE, options::get().auto_download);
     set_text(UPDATE_STATUS, &update::status());
     set_text(
@@ -1331,6 +1356,13 @@ unsafe fn paint(h: HWND) {
 unsafe extern "system" fn proc(h: HWND, msg: u32, a: WPARAM, b: LPARAM) -> LRESULT {
     let [background, card] = brushes();
     match msg {
+        // Back from Windows' own page for start-up apps: show the new choice.
+        WM_ACTIVATE
+            if store::ON && a & 0xffff != 0 && h == WINDOW.get() && PAGE.get() == SETTINGS =>
+        {
+            show_settings();
+            DefWindowProcW(h, msg, a, b)
+        }
         WM_COMMAND if h == WINDOW.get() => {
             command(a & 0xffff, (a >> 16) as u32);
             0

@@ -130,6 +130,8 @@ cargo test --release
 cargo build --release
 ```
 
+`./store/build.ps1` makes the unsigned Microsoft Store package (it needs the Windows SDK). The Store version leaves updates to the Store and has no desktop menu entry.
+
 One extra test needs visible desktop icons: `cargo test --release -- --ignored`.
 
 ## License

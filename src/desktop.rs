@@ -364,7 +364,7 @@ fn work_public() {
         args.retain(|a| helper(std::slice::from_ref(a)) != 0);
         let refused = !args.is_empty() && {
             let line: Vec<_> = args.iter().map(|a| format!("\"{a}\"")).collect();
-            !elevated(&line.join(" "))
+            store::ON || !elevated(&line.join(" "))
         };
         public(|p| {
             p.declined = refused.then(|| desired.clone());

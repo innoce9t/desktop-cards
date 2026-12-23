@@ -961,6 +961,12 @@ pub unsafe fn message(msg: &MSG) -> bool {
     false
 }
 pub unsafe fn system_option(menu: bool, set: bool) -> Result<bool, String> {
+    if store::ON {
+        if set && !menu {
+            store::startup_settings(null_mut());
+        }
+        return Ok(!menu && store::starts());
+    }
     let (key, value) = if menu {
         (
             r"Software\Classes\DesktopBackground\Shell\MyFencesV1\command",
