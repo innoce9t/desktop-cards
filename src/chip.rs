@@ -251,6 +251,7 @@ unsafe fn menu(h: HWND) {
 
 unsafe extern "system" fn chip_proc(h: HWND, msg: u32, a: WPARAM, b: LPARAM) -> LRESULT {
     match msg {
+        WM_ENDSESSION if a != 0 => ending(b),
         WM_PAINT => paint(h),
         WM_MOUSEMOVE if !HOVER.get() => {
             HOVER.set(true);
@@ -386,4 +387,19 @@ unsafe extern "system" fn toast_proc(h: HWND, msg: u32, a: WPARAM, b: LPARAM) ->
         _ => return DefWindowProcW(h, msg, a, b),
     }
     0
+}
+
+/// Windows closes a packaged app through this window: it has to end the message loop.
+#[test]
+fn closes_for_an_update() {
+    unsafe {
+        let mut msg = MSG::default();
+        let mut told = |a, why: u32| {
+            chip_proc(null_mut(), WM_ENDSESSION, a, why as isize);
+            PeekMessageW(&mut msg, null_mut(), WM_QUIT, WM_QUIT, PM_REMOVE) != 0
+        };
+        assert!(!told(0, ENDSESSION_CLOSEAPP), "the close was called off");
+        assert!(!told(1, 0), "signing out");
+        assert!(told(1, ENDSESSION_CLOSEAPP));
+    }
 }

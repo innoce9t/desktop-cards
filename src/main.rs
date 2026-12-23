@@ -761,14 +761,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, a: usize, b: isize) -> isize {
     };
     match msg {
         WM_PAINT => paint(h, &p),
-        WM_ENDSESSION if a != 0 => {
-            desktop::sync(&[]);
-            // Only this app has to close, for an update or its removal: exit as the
-            // tray menu does, which puts every icon back.
-            if b as u32 & ENDSESSION_CLOSEAPP != 0 {
-                PostQuitMessage(0);
-            }
-        }
+        WM_ENDSESSION if a != 0 => ending(b),
         // Keep groups on screen when a monitor is unplugged or resized. The
         // saved position is left alone, so plugging it back restores it.
         WM_DISPLAYCHANGE => {
@@ -979,6 +972,16 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, a: usize, b: isize) -> isize {
         _ => return DefWindowProcW(h, msg, a, b),
     }
     0
+}
+/// Windows is signing out, or closing this app for an update or its removal. It
+/// tells the chip's window but not the cards, which belong to the desktop.
+unsafe fn ending(why: isize) {
+    desktop::sync(&[]);
+    // Only this app has to close: exit as the tray menu does, which puts every
+    // icon back. Otherwise Windows ends it after 30 seconds, with files left hidden.
+    if why as u32 & ENDSESSION_CLOSEAPP != 0 {
+        PostQuitMessage(0);
+    }
 }
 /// `--quit`: ask the running copy to exit, as its tray menu does, and wait for
 /// it. 0 when none is running any more.
