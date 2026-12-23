@@ -4,7 +4,7 @@ Your Windows 11 desktop, in order. Desktop Cards groups the files on your deskto
 
 Desktop Cards was called My Fences up to version 1.1.2. It is the same app: your setup is kept, and some folders and file names still say MyFences so that installed copies keep updating.
 
-**[See it and try a small demo](https://ahsan.live/myfences/)** · **[Watch the 51-second story](https://ahsan.live/myfences/#story)**
+**[See it and try a small demo](https://ahsan.live/desktopcards/)** · **[Watch the 51-second story](https://ahsan.live/desktopcards/#story)**
 
 ![A Windows desktop with cards for files, a Downloads folder, tasks and a calendar](assets/desktop.webp)
 
