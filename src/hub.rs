@@ -22,8 +22,8 @@ const SETTINGS: u8 = 7;
 const ABOUT: u8 = 8;
 const WEBSITE_URL: &str = "https://ahsan.live";
 const COFFEE_URL: &str = "https://ahsan.live/coffee";
-const SOURCE_URL: &str = "https://github.com/innoce9t/my-fences";
-const RELEASES_URL: &str = "https://github.com/innoce9t/my-fences/releases";
+const SOURCE_URL: &str = "https://github.com/innoce9t/desktop-cards";
+const RELEASES_URL: &str = "https://github.com/innoce9t/desktop-cards/releases";
 const SLOTS: usize = 140;
 const SWITCHES: usize = 8;
 

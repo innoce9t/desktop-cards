@@ -33,8 +33,8 @@
     <p class="lead up" style="--d:.55s">Desktop Cards groups the files on your desktop into neat glass cards. Find things at once, hide it all with a double-click, and cover the names when you share your screen.</p>
     <div class="install up" style="--d:.7s" id="install">
       <b>Install with one line</b>
-      <div class="i-cmd"><code id="cmd">powershell -c "irm https://raw.githubusercontent.com/innoce9t/my-fences/main/install.ps1 | iex"</code><button class="btn small" data-copy="cmd" hidden>Copy</button></div>
-      <p class="note">Paste it into Command Prompt and press Enter. It downloads the latest release, checks it against its SHA-256 and opens it. No administrator rights. <a href="https://github.com/innoce9t/my-fences/blob/main/install.ps1">Read the script first</a>, or <a href="https://github.com/innoce9t/my-fences/releases/latest">download the app yourself</a>.</p>
+      <div class="i-cmd"><code id="cmd">powershell -c "irm https://raw.githubusercontent.com/innoce9t/desktop-cards/main/install.ps1 | iex"</code><button class="btn small" data-copy="cmd" hidden>Copy</button></div>
+      <p class="note">Paste it into Command Prompt and press Enter. It downloads the latest release, checks it against its SHA-256 and opens it. No administrator rights. <a href="https://github.com/innoce9t/desktop-cards/blob/main/install.ps1">Read the script first</a>, or <a href="https://github.com/innoce9t/desktop-cards/releases/latest">download the app yourself</a>.</p>
     </div>
     <p class="note">Free. Windows 11, 64-bit. One small program, {{size}}.</p>
     <div class="demo" id="demo" role="group" aria-label="Try it: a small sample desktop">
@@ -101,16 +101,16 @@
   <section id="faq"><div class="wrap">
     <div class="head"><h2>Good to know</h2></div>
     <details><summary>Does it move or delete my files?</summary><p>No. A card shows files where they already are, and removing one from a card never deletes it. If you choose to hide the desktop originals, Desktop Cards marks them as hidden in Windows, and shows them again when you exit it from the tray.</p></details>
-    <details><summary>Why might Windows warn me?</summary><p>The app isn't code-signed yet, so Windows may show a SmartScreen warning, mostly if you download it in a browser. The install line checks the download against the SHA-256 published with the release. You can read the script and the source on <a href="https://github.com/innoce9t/my-fences">GitHub</a> before you run anything.</p></details>
+    <details><summary>Why might Windows warn me?</summary><p>The app isn't code-signed yet, so Windows may show a SmartScreen warning, mostly if you download it in a browser. The install line checks the download against the SHA-256 published with the release. You can read the script and the source on <a href="https://github.com/innoce9t/desktop-cards">GitHub</a> before you run anything.</p></details>
     <details><summary>Does it send anything anywhere?</summary><p>No. It has no account and no analytics. Your setup stays in <code>%LOCALAPPDATA%\MyFences</code> on your PC. It only goes online to download the app and its updates from GitHub, and you can turn update checks off.</p></details>
-    <details><summary>Is it open source?</summary><p>Yes, under the <a href="https://github.com/innoce9t/my-fences/blob/main/LICENSE">MIT licence</a>. You can use it, change it and share it, as long as you keep the copyright notice.</p></details>
-    <details><summary>How do I update or remove it?</summary><p>It updates itself from GitHub: a new version installs the next time the app starts, and your cards are kept. To remove it, run <code>powershell -c "irm https://raw.githubusercontent.com/innoce9t/my-fences/main/uninstall.ps1 | iex"</code>. Your files are not touched.</p></details>
+    <details><summary>Is it open source?</summary><p>Yes, under the <a href="https://github.com/innoce9t/desktop-cards/blob/main/LICENSE">MIT licence</a>. You can use it, change it and share it, as long as you keep the copyright notice.</p></details>
+    <details><summary>How do I update or remove it?</summary><p>It updates itself from GitHub: a new version installs the next time the app starts, and your cards are kept. To remove it, run <code>powershell -c "irm https://raw.githubusercontent.com/innoce9t/desktop-cards/main/uninstall.ps1 | iex"</code>. Your files are not touched.</p></details>
     <details><summary>Does it work on a Mac or Windows 10?</summary><p>It's made for Windows 11. It doesn't run on a Mac, and it hasn't been tested on Windows 10.</p></details>
   </div></section>
 </main>
 <footer><div class="wrap">
   <p>Desktop Cards is an independent project. It is not made or endorsed by Microsoft or Stardock. Windows is a trademark of the Microsoft group of companies.</p>
-  <nav aria-label="Footer"><a href="https://github.com/innoce9t/my-fences">GitHub</a><a href="https://github.com/innoce9t/my-fences/issues">Report a problem</a><a href="mailto:hello@ahsan.live">hello@ahsan.live</a><a href="https://ahsan.live/labs">More projects</a><a href="https://ahsan.live/">Built by Ahsan Nawazish</a></nav>
+  <nav aria-label="Footer"><a href="https://github.com/innoce9t/desktop-cards">GitHub</a><a href="https://github.com/innoce9t/desktop-cards/issues">Report a problem</a><a href="mailto:hello@ahsan.live">hello@ahsan.live</a><a href="https://ahsan.live/labs">More projects</a><a href="https://ahsan.live/">Built by Ahsan Nawazish</a></nav>
 </div></footer>
 <script type="module" src="{{site.js}}"></script>
 </body>

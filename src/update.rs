@@ -378,7 +378,7 @@ fn embedded_windows_powershell() {
     );
     assert_eq!(
         run(script),
-        concat!("innoce9t/my-fences/", env!("CARGO_PKG_VERSION"))
+        concat!("innoce9t/desktop-cards/", env!("CARGO_PKG_VERSION"))
     );
 }
 #[cfg(test)]

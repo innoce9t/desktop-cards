@@ -4,7 +4,7 @@ description = "Desktop icon organizer for Windows 11"
 version = "1.2.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/innoce9t/my-fences"
+repository = "https://github.com/innoce9t/desktop-cards"
 
 [dependencies]
 serde_json = "1"

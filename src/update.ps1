@@ -3,7 +3,7 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$repo = 'innoce9t/my-fences'
+$repo = 'innoce9t/desktop-cards'
 function Test-NewRelease([string]$Tag, [version]$Current) {
     if ($Tag -cnotmatch '\Av(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\z') { return $false }
     return [version]$Tag.Substring(1) -gt $Current

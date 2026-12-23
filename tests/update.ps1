@@ -7,7 +7,7 @@ if (!(Test-NewRelease 'v1.10.1' '1.9.4')) { throw 'Numeric version comparison fa
 function Invoke-RestMethod { return @{tag_name='v1.2.3'; prerelease=$false; draft=$false} }
 function Invoke-WebRequest {
     param([switch]$UseBasicParsing,$Uri,$OutFile,$TimeoutSec)
-    if (!$Uri.StartsWith('https://github.com/innoce9t/my-fences/releases/download/v1.2.3/MyFences.exe')) {throw 'Unexpected URL'}
+    if (!$Uri.StartsWith('https://github.com/innoce9t/desktop-cards/releases/download/v1.2.3/MyFences.exe')) {throw 'Unexpected URL'}
     if ($Uri.EndsWith('.sha256')) {
         Set-Content -LiteralPath $OutFile -Value $script:sum -Encoding ascii
     } elseif ($Uri.EndsWith('.sig')) {

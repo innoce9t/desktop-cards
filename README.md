@@ -13,14 +13,14 @@ Desktop Cards was called My Fences up to version 1.1.2. It is the same app: your
 Paste this line into Command Prompt (or PowerShell) and press Enter. It needs no administrator rights.
 
 ```bat
-powershell -c "irm https://raw.githubusercontent.com/innoce9t/my-fences/main/install.ps1 | iex"
+powershell -c "irm https://raw.githubusercontent.com/innoce9t/desktop-cards/main/install.ps1 | iex"
 ```
 
-It downloads the [latest release](https://github.com/innoce9t/my-fences/releases/latest), checks it against its SHA-256, puts it in `%LOCALAPPDATA%\Programs\MyFences`, adds it to the Start menu and opens it. Run the line again to update; your cards are kept. You can read [what it does](install.ps1) first.
+It downloads the [latest release](https://github.com/innoce9t/desktop-cards/releases/latest), checks it against its SHA-256, puts it in `%LOCALAPPDATA%\Programs\MyFences`, adds it to the Start menu and opens it. Run the line again to update; your cards are kept. You can read [what it does](install.ps1) first.
 
 Or download `MyFences.exe` from the release page and open it. The app isn't code-signed, so Windows may then show a SmartScreen warning.
 
-To remove it: `powershell -c "irm https://raw.githubusercontent.com/innoce9t/my-fences/main/uninstall.ps1 | iex"`. Your files are not touched.
+To remove it: `powershell -c "irm https://raw.githubusercontent.com/innoce9t/desktop-cards/main/uninstall.ps1 | iex"`. Your files are not touched.
 
 ![Files on a messy desktop sorting into cards](assets/tidy.webp)
 

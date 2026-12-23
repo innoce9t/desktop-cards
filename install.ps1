@@ -1,10 +1,10 @@
 # Installs Desktop Cards for this Windows account. No administrator rights needed.
-# From cmd:  powershell -c "irm https://raw.githubusercontent.com/innoce9t/my-fences/main/install.ps1 | iex"
+# From cmd:  powershell -c "irm https://raw.githubusercontent.com/innoce9t/desktop-cards/main/install.ps1 | iex"
 & {
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $from = 'https://github.com/innoce9t/my-fences/releases/latest/download'
+    $from = 'https://github.com/innoce9t/desktop-cards/releases/latest/download'
     $folder = Join-Path $env:LOCALAPPDATA 'Programs\MyFences'
     $exe = Join-Path $folder 'MyFences.exe'
     $new = Join-Path $folder 'MyFences.new.exe'

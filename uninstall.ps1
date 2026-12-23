@@ -1,6 +1,6 @@
 # Removes Desktop Cards from this Windows account. Your files are not touched, and
 # your cards stay saved in %LOCALAPPDATA%\MyFences.
-# From cmd:  powershell -c "irm https://raw.githubusercontent.com/innoce9t/my-fences/main/uninstall.ps1 | iex"
+# From cmd:  powershell -c "irm https://raw.githubusercontent.com/innoce9t/desktop-cards/main/uninstall.ps1 | iex"
 & {
     $ErrorActionPreference = 'Stop'
     $folder = Join-Path $env:LOCALAPPDATA 'Programs\MyFences'
