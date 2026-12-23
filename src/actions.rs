@@ -298,9 +298,9 @@ pub unsafe fn line(m: HMENU) {
 pub unsafe fn options(m: HMENU, g: &Group) {
     if g.collapsed || options::get().roll {
         let label = if g.collapsed {
-            "Roll down fence"
+            "Roll down card"
         } else {
-            "Roll up fence"
+            "Roll up card"
         };
         entry(m, 7, label, false);
     }
@@ -339,7 +339,7 @@ pub unsafe fn options(m: HMENU, g: &Group) {
         );
     }
     line(idle);
-    entry(idle, 141, "Use this for all fences", false);
+    entry(idle, 141, "Use this for all cards", false);
     let brightness = submenu(style, "Brightness");
     for (i, (value, label)) in style::BRIGHTNESS.iter().enumerate() {
         entry(brightness, 110 + i, label, style::brightness(g) == *value)
@@ -391,7 +391,12 @@ pub unsafe fn options(m: HMENU, g: &Group) {
     entry(style, 144, "Reset to the default look", false);
     entry(m, 145, "Lock position and size", g.extra.locked);
     entry(m, 146, "Stay visible when hiding", g.extra.keep);
-    entry(m, 12, "Hide fenced Desktop originals", g.hide);
+    entry(
+        m,
+        12,
+        "Hide the Desktop originals of files on cards",
+        g.hide,
+    );
     line(m);
 }
 /// Give `g` everything about the look of `from`, and nothing else.

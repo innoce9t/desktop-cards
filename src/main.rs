@@ -15,10 +15,12 @@ mod options;
 mod overview;
 mod popup;
 mod privacy;
+mod remote;
 mod roll;
 mod scroll;
 mod select;
 mod snap;
+mod stack;
 mod style;
 mod tools;
 mod update;
@@ -81,7 +83,7 @@ impl Group {
                 id: work::new_id(),
                 ..Default::default()
             },
-            name: format!("Fence {}", n + 1),
+            name: format!("Card {}", n + 1),
             bounds: [80 + n % 6 * 45, 80 + n % 6 * 45, 380, 288],
             items: vec![],
             collapsed: false,
@@ -131,7 +133,8 @@ struct Panel {
     list: HWND,
     edit: HWND,
     g: Group,
-    shown: Vec<String>,
+    /// Shared, because panels are copied for every message.
+    shown: std::rc::Rc<Vec<String>>,
 }
 thread_local! {static HOVER: std::cell::Cell<(HWND, u8)> = const { std::cell::Cell::new((null_mut(), 0)) };}
 thread_local! {static PANELS:RefCell<Vec<Panel>>=const{RefCell::new(Vec::new())};}
@@ -147,6 +150,7 @@ fn change(h: HWND, f: impl FnOnce(&mut Group)) {
     save()
 }
 fn save() {
+    stack::sync();
     work::record(&work::groups())
 }
 fn w(s: &str) -> Vec<u16> {
@@ -178,10 +182,11 @@ fn button(p: &Panel, width: i32, x: i32, y: i32) -> u8 {
     let rolled = roll::rolled(p.hw, &p.g);
     match () {
         _ if x > width - 42 => 2,
-        _ if rolled => 0,
-        _ if x > width - 70 && p.g.extra.widget == 0 && work::tab(&p.g).is_some() => SEARCH,
-        _ if x < 38 && browse::inside(p.hw) => BACK,
-        _ => 0,
+        _ if !rolled && x > width - 70 && p.g.extra.widget == 0 && work::tab(&p.g).is_some() => {
+            SEARCH
+        }
+        _ if !rolled && x < 38 && browse::inside(p.hw) => BACK,
+        _ => stack::hit(p, width, x),
     }
 }
 /// The app's own icon (resource 1), at `size` pixels or the default size.
@@ -205,7 +210,7 @@ unsafe fn tray(h: HWND, action: u32) {
         hIcon: app_icon(GetSystemMetrics(SM_CXSMICON)),
         ..Default::default()
     };
-    let tip = w("My Fences");
+    let tip = w("Desktop Cards");
     n.szTip[..tip.len()].copy_from_slice(&tip);
     Shell_NotifyIconW(action, &n);
     // Windows keeps its own copy.
@@ -221,7 +226,7 @@ unsafe fn select_all(list: HWND) {
 }
 unsafe fn refresh(h: HWND) {
     let Some(p) = get(h) else { return };
-    let shown = browse::shown(h, &p.g);
+    let shown = std::rc::Rc::new(browse::shown(h, &p.g));
     PANELS.with_borrow_mut(|v| {
         if let Some(x) = v.iter_mut().find(|x| x.hw == h) {
             x.shown = shown.clone()
@@ -233,18 +238,26 @@ unsafe fn refresh(h: HWND) {
     list::view(&p);
     chameleon::reset(h);
     let icons = style::images(p.list, &p.g);
+    // Pictures for remote files, by type; asking for each file would be slow.
+    let mut kinds = std::collections::HashMap::new();
     for (i, path) in shown.iter().enumerate() {
         let mut info = SHFILEINFOW::default();
-        let images = SHGetFileInfoW(
-            w(path).as_ptr(),
-            0,
-            &mut info,
-            size_of::<SHFILEINFOW>() as _,
-            SHGFI_SYSICONINDEX | SHGFI_LARGEICON,
-        );
-
         let mut label = w(&list::label(path));
-        let image = style::icon(icons, images, info.iIcon, p.g.extra.hue);
+        let image = if remote::is(path) {
+            *kinds.entry(remote::kind(path)).or_insert_with_key(|kind| {
+                let images = remote::icon(kind, &mut info);
+                style::icon(icons, images, info.iIcon, p.g.extra.hue)
+            })
+        } else {
+            let images = SHGetFileInfoW(
+                w(path).as_ptr(),
+                0,
+                &mut info,
+                size_of::<SHFILEINFOW>() as _,
+                SHGFI_SYSICONINDEX | SHGFI_LARGEICON,
+            );
+            style::icon(icons, images, info.iIcon, p.g.extra.hue)
+        };
         let item = LVITEMW {
             mask: LVIF_TEXT | LVIF_IMAGE | LVIF_PARAM,
             iItem: i as _,
@@ -273,6 +286,7 @@ unsafe fn refresh(h: HWND) {
     style::update(&get(h).unwrap());
 }
 unsafe fn create(mut g: Group) {
+    let behind = g.extra.behind;
     g.bounds = work::monitor_bounds(g.bounds);
     let [x, y, width, height] = roll::frame(null_mut(), &g);
     let h = CreateWindowExW(
@@ -338,7 +352,7 @@ unsafe fn create(mut g: Group) {
             list,
             edit,
             g,
-            shown: vec![],
+            shown: Default::default(),
         });
         v.len() == 1
     });
@@ -346,7 +360,9 @@ unsafe fn create(mut g: Group) {
         tray(h, NIM_ADD);
     }
     refresh(h);
-    if cfg!(test)
+    if behind {
+        // A tab that is not in front stays off screen.
+    } else if cfg!(test)
         || work::BUSY.get()
         || !work::BOOK.with_borrow(|b| b.motion)
         || AnimateWindow(h, 120, AW_BLEND) == 0
@@ -403,7 +419,12 @@ unsafe fn finish(p: &Panel, commit: bool) {
 }
 unsafe fn show_all() {
     hiding::set(false);
-    let wins = PANELS.with_borrow(|v| v.iter().map(|p| p.hw).collect::<Vec<_>>());
+    let wins = PANELS.with_borrow(|v| {
+        v.iter()
+            .filter(|p| !p.g.extra.behind)
+            .map(|p| p.hw)
+            .collect::<Vec<_>>()
+    });
     for h in wins {
         ShowWindow(h, SW_RESTORE);
         BringWindowToTop(h);
@@ -427,23 +448,26 @@ unsafe fn menu(h: HWND, index: Option<usize>) {
     };
     if !indices.is_empty() {
         let label = if indices.len() == 1 {
-            "Remove from fence".to_string()
+            "Remove from card".to_string()
         } else {
-            format!("Remove {} from fence", indices.len())
+            format!("Remove {} from card", indices.len())
         };
         AppendMenuW(m, MF_STRING, 6, w(&label).as_ptr());
     }
     let item = |id, label: &str| {
         AppendMenuW(m, MF_STRING, id, w(label).as_ptr());
     };
-    item(2, "Rename fence");
-    item(1, "New fence");
+    item(2, "Rename card");
+    item(1, "New card");
     if let Some(p) = get(h) {
+        if stack::stacked(&p.g) {
+            item(stack::TAKE_OUT as _, "Take tab out");
+        }
         actions::options(m, &p.g);
         tools::options(m, &p.g);
     }
-    item(4, "Remove fence");
-    item(5, "Exit My Fences");
+    item(4, "Remove card");
+    item(5, "Exit Desktop Cards");
     SetForegroundWindow(h);
     fade::hold(h);
     let cmd = popup::track(m, h, pt);
@@ -457,6 +481,7 @@ unsafe fn menu(h: HWND, index: Option<usize>) {
             // No question: the files stay where they are, and Undo brings
             // the group back.
             {
+                stack::leave(h);
                 tray(h, NIM_DELETE);
                 if PANELS.with_borrow(|v| v.len() == 1) {
                     create(Group::new(0));
@@ -489,6 +514,7 @@ unsafe fn menu(h: HWND, index: Option<usize>) {
             refresh(h)
         }
         0 => {}
+        stack::TAKE_OUT => stack::take_out(h),
         id => route(h, id),
     }
 }
@@ -553,6 +579,8 @@ unsafe fn paint(h: HWND, p: &Panel) {
     // Name, then the item count in a fainter, smaller type.
     let left = if inside { 40 } else { fluent::scale(16) };
     let limit = r.right - if folder && hot { 78 } else { 48 };
+    let tabbed = titled && stack::paint(dc, h, p, r.right, &ink);
+    let name = if tabbed { String::new() } else { name };
     let used = fluent::width(dc, &name).min(limit - left);
     fluent::text(
         dc,
@@ -566,7 +594,7 @@ unsafe fn paint(h: HWND, p: &Panel) {
         },
         DT_LEFT,
     );
-    if g.extra.widget == 0 && titled {
+    if g.extra.widget == 0 && titled && !tabbed {
         SelectObject(dc, small);
         let count = RECT {
             left: left + used + fluent::scale(8),
@@ -574,7 +602,9 @@ unsafe fn paint(h: HWND, p: &Panel) {
             right: limit,
             bottom: 46,
         };
-        fluent::text(dc, &p.shown.len().to_string(), ink.tertiary, count, DT_LEFT);
+        let more = p.shown.len() == remote::MOST && browse::far(h, g);
+        let n = format!("{}{}", p.shown.len(), if more { "+" } else { "" });
+        fluent::text(dc, &n, ink.tertiary, count, DT_LEFT);
     }
     // Line icons with a rounded highlight under the pointer.
     SelectObject(dc, icons);
@@ -623,7 +653,7 @@ unsafe fn paint(h: HWND, p: &Panel) {
     } else if !g.extra.no_outline {
         fluent::round_rect(dc, r, 8, None, Some(ink.line));
     }
-    if select::picked(h) {
+    if select::picked(h) || stack::target(h) {
         let edge = Some(fluent::argb(255, 0x60a5fa));
         fluent::round_rect(dc, r, 8, None, edge);
         InflateRect(&mut r, -1, -1);
@@ -818,6 +848,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, a: usize, b: isize) -> isize {
         WM_MOVING => {
             snap::moving(h, &mut *(b as *mut RECT));
             select::follow(h, &*(b as *const RECT));
+            stack::moving(h);
             return 1;
         }
         WM_SIZING => {
@@ -836,7 +867,9 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, a: usize, b: isize) -> isize {
         }
         WM_EXITSIZEMOVE => {
             select::end(h);
-            roll::dropped(h, SIZED.get());
+            if !stack::dropped(h) {
+                roll::dropped(h, SIZED.get());
+            }
             if options::get().chameleon
                 && let Some(now) = get(h)
             {
@@ -853,6 +886,8 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, a: usize, b: isize) -> isize {
                 tools::body_click(&p, y);
             } else {
                 match button(&p, r.right, x, y) {
+                    k if k >= stack::TAB && stack::press(h, r.right, (k - stack::TAB) as usize) => {
+                    }
                     2 => menu(h, None),
                     SEARCH => browse::find(h),
                     BACK => browse::up(h),
@@ -998,12 +1033,18 @@ fn main() {
         if cfg!(debug_assertions) && std::env::var_os("MF_TEST_STOP").is_some() && !preview {
             return; // tests of the step above, without touching the real desktop
         }
+        if update::installed() {
+            tools::new_name();
+        }
         desktop::sync(&[]);
         // Before loading, which compares the screens with last time's.
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
         CoInitializeEx(null(), COINIT_APARTMENTTHREADED as _);
         let groups = match work::load() {
-            Result::Ok(g) => g,
+            Result::Ok(mut g) => {
+                stack::tidy(&mut g);
+                g
+            }
             Err(e) => {
                 alert(&format!("Cannot load layout: {e}"));
                 return;
@@ -1020,7 +1061,10 @@ fn main() {
         InitCommonControls();
         // Debug builds only: the dashboard on its own, for screenshots. No fences, nothing hidden.
         if preview {
-            let at = args.iter().position(|a| a == "--preview-dashboard").unwrap_or(0);
+            let at = args
+                .iter()
+                .position(|a| a == "--preview-dashboard")
+                .unwrap_or(0);
             hub::preview(args.get(at + 1).and_then(|p| p.parse().ok()).unwrap_or(0));
             SetTimer(null_mut(), 0, 250, None);
             let mut msg = MSG::default();
@@ -1236,9 +1280,108 @@ mod tests {
             GetMenuItemInfoW(m, 0, 1, &mut info);
             assert_eq!(
                 String::from_utf16_lossy(&text[..info.cch as usize]),
-                "Roll up fence"
+                "Roll up card"
             );
             DestroyMenu(m);
+            // A share on a slow server: nothing here waits for it.
+            use remote::{Status, tests as far};
+            let quick = |what: &str, f: &dyn Fn()| {
+                let start = std::time::Instant::now();
+                f();
+                let took = start.elapsed().as_millis();
+                assert!(took < 350, "{what} waited {took} ms");
+            };
+            let nas = r"\\mf-slow\media";
+            let count = || get(p.hw).unwrap().shown.len();
+            quick("opening", &|| tools::set_folder(p.hw, Some(nas.into())));
+            assert_eq!((remote::status(nas), count()), (Status::Connecting, 0));
+            for _ in 0..20 {
+                quick("a look", &|| {
+                    drop(browse::shown(p.hw, &get(p.hw).unwrap().g))
+                });
+            }
+            // However often it is asked for, one thread reads it.
+            assert_eq!(far::READS.load(std::sync::atomic::Ordering::Relaxed), 1);
+            far::wait(|| remote::status(nas) == Status::Ready);
+            for (view, sort) in [(2, 13), (2, 14), (0, 8)] {
+                change(p.hw, |g| {
+                    g.extra.view = view;
+                    g.extra.sort = sort;
+                });
+                quick("filling", &|| refresh(p.hw));
+                assert_eq!(count(), 3);
+            }
+            // A subfolder opens in place, and going up shows the old list at once.
+            quick("a subfolder", &|| {
+                browse::open(p.hw, r"\\mf-slow\media\Films")
+            });
+            assert!(browse::inside(p.hw) && count() == 0);
+            quick("going up", &|| browse::up(p.hw));
+            assert_eq!(count(), 3);
+            // The server goes away: the files stay, and the title says so.
+            far::DOWN.store(true, std::sync::atomic::Ordering::Relaxed);
+            remote::retry(nas);
+            far::wait(|| remote::status(nas) == Status::Offline);
+            quick("offline", &|| refresh(p.hw));
+            assert_eq!(count(), 3);
+            assert!(browse::trail(p.hw).contains("offline"));
+            far::DOWN.store(false, std::sync::atomic::Ordering::Relaxed);
+            remote::retry(nas);
+            far::wait(|| remote::status(nas) == Status::Ready);
+            assert!(!browse::trail(p.hw).contains("offline"));
+            // One that never was there, and one with thousands of files.
+            let dead = r"\\mf-dead\x";
+            quick("a dead server", &|| {
+                tools::set_folder(p.hw, Some(dead.into()))
+            });
+            far::wait(|| remote::status(dead) == Status::Offline);
+            let big = r"\\mf-big\x";
+            quick("a big folder", &|| {
+                tools::set_folder(p.hw, Some(big.into()))
+            });
+            far::wait(|| remote::status(big) == Status::Ready);
+            let start = std::time::Instant::now();
+            refresh(p.hw);
+            assert!(start.elapsed().as_millis() < 1000, "filling is slow");
+            assert_eq!(count(), remote::MOST);
+            tools::set_folder(p.hw, None);
+
+            // Stack the two, change tab, and take one out again.
+            let (one, two) = (p.hw, panels[1].hw);
+            let up = |h: HWND| IsWindowVisible(h) != 0;
+            // Dropping on the body does nothing; on the title it stacks.
+            let mut r = RECT::default();
+            GetWindowRect(two, &mut r);
+            for (y, joins) in [(r.top + 100, false), (r.top + 20, true)] {
+                stack::aim(one, POINT { x: r.left + 60, y });
+                assert_eq!(stack::target(two), joins);
+                assert_eq!(stack::dropped(one), joins);
+            }
+            assert!(up(one) && !up(two));
+            let bounds = get(two).unwrap().g.bounds;
+            assert_eq!(get(one).unwrap().g.bounds, bounds);
+            let mut r = RECT::default();
+            GetClientRect(one, &mut r);
+            let tabs = stack::tabs(&get(one).unwrap(), r.right);
+            assert_eq!(tabs.len(), 2);
+            for (k, t) in tabs.iter().enumerate() {
+                let hit = button(&get(one).unwrap(), r.right, t.1 + 5, 20);
+                assert_eq!(hit, stack::TAB + k as u8);
+            }
+            stack::switch(one, two);
+            assert!(!up(one) && up(two));
+            // The hidden tab moves along, and stays hidden through a sweep.
+            change(two, |g| g.bounds[0] += 40);
+            assert_eq!(get(one).unwrap().g.bounds[0], bounds[0] + 40);
+            hiding::apply();
+            assert!(!up(one) && up(two));
+            let saved = read(&layout()).unwrap();
+            assert!(saved[0].extra.behind && !saved[1].extra.behind);
+            assert_eq!(saved[0].extra.stack, saved[1].extra.stack);
+            stack::take_out(two);
+            assert!(up(one) && up(two));
+            assert!(!stack::stacked(&get(one).unwrap().g));
+            assert!(!stack::stacked(&get(two).unwrap().g));
             fs::remove_file(layout()).unwrap();
 
             hub::exercise();

@@ -325,7 +325,7 @@ unsafe fn build() {
 
     label(
         0,
-        "New files go to the fence of the first rule they match. Files are never moved.",
+        "New files go to the card of the first rule they match. Files are never moved.",
         [160, 16, 490, 20],
     );
     add(0, RULES, "LISTBOX", "", list, [160, 40, 490, 160]);
@@ -357,7 +357,7 @@ unsafe fn build() {
         [256, 348, 210, 300],
     );
     add(0, TEST_TEXT, "EDIT", "", edit, [474, 346, 176, 32]);
-    label(0, "Fence name", [160, 392, 90, 20]);
+    label(0, "Card name", [160, 392, 90, 20]);
     add(0, TARGET, "EDIT", "", edit, [256, 386, 394, 32]);
     add(
         0,
@@ -437,7 +437,7 @@ unsafe fn build() {
 
     label(
         2,
-        "The look new fences get. Each fence can still be changed from its ··· menu.",
+        "The look new cards get. Each card can still be changed from its ··· menu.",
         [160, 16, 490, 20],
     );
     for (i, name) in [
@@ -470,19 +470,19 @@ unsafe fn build() {
         2,
         APPLY_LOOK,
         "BUTTON",
-        "Apply to all fences",
+        "Apply to all cards",
         button,
         [320, 420, 220, 32],
     );
     for (i, s) in [
-        "Snap fences to screen edges and to each other",
+        "Snap cards to screen edges and to each other",
         "Animations",
-        "Desktop gestures: right-drag draws a fence, double-click hides all",
+        "Desktop gestures: right-drag draws a card, double-click hides all",
         "Switch workspaces automatically by app",
         "Start with Windows",
-        "Add \"My Fences dashboard\" to the desktop right-click menu",
+        "Add \"Desktop Cards dashboard\" to the desktop right-click menu",
         "Show the workspace chip at the top of the desktop",
-        "Resize fences in whole icons",
+        "Resize cards in whole icons",
     ]
     .iter()
     .enumerate()
@@ -496,11 +496,7 @@ unsafe fn build() {
             [160, 12 + i as i32 * 36, 490, 32],
         );
     }
-    label(
-        SETTINGS,
-        "Space between snapped fences",
-        [160, 310, 230, 20],
-    );
+    label(SETTINGS, "Space between snapped cards", [160, 310, 230, 20]);
     add(
         SETTINGS,
         GAP,
@@ -511,14 +507,14 @@ unsafe fn build() {
     );
     label(
         SETTINGS,
-        "Ctrl+Alt+F  dashboard\nCtrl+Alt+H  hide or show\nCtrl+Alt+Down  peek at the fences above open windows\nCtrl+Alt+P  privacy mode\nCtrl+Alt+D  draw a fence with the left button\nCtrl+Alt+1 to 9  switch to a workspace\nCtrl+Alt+Left / Right  previous or next workspace\nCtrl+Z / Ctrl+Y  undo and redo, with a fence focused",
+        "Ctrl+Alt+F  dashboard\nCtrl+Alt+H  hide or show\nCtrl+Alt+Down  show the cards on top of open windows\nCtrl+Alt+P  privacy mode\nCtrl+Alt+D  draw a card with the left button\nCtrl+Alt+1 to 9  switch to a workspace\nCtrl+Alt+Left / Right  previous or next workspace\nCtrl+Z / Ctrl+Y  undo and redo, with a card focused",
         [160, 338, 490, 140],
     );
 
     // About: the name, icon and version are painted above these (see paint).
     label(
         ABOUT,
-        "Groups the files on your Windows desktop into glass fences. Free, works offline and never moves or deletes your files. Open source under the MIT licence.",
+        "A free desktop icon organizer for Windows 11. It works offline and never moves or deletes your files.",
         [160, 96, 490, 40],
     );
     add(
@@ -530,17 +526,52 @@ unsafe fn build() {
         [160, 150, 490, 32],
     );
     add(ABOUT, UPDATE_STATUS, "STATIC", "", 0, [160, 190, 490, 20]);
-    add(ABOUT, CHECK_UPDATE, "BUTTON", "Check for updates", button, [160, 218, 170, 32]);
-    add(ABOUT, RELEASES, "BUTTON", "What's new", button, [338, 218, 120, 32]);
+    add(
+        ABOUT,
+        CHECK_UPDATE,
+        "BUTTON",
+        "Check for updates",
+        button,
+        [160, 218, 170, 32],
+    );
+    add(
+        ABOUT,
+        RELEASES,
+        "BUTTON",
+        "What's new",
+        button,
+        [338, 218, 120, 32],
+    );
     label(ABOUT, "Made by Ahsan Nawazish", [160, 286, 490, 20]);
     label(
         ABOUT,
-        "If My Fences saves you time, a coffee helps keep it going.",
+        "If Desktop Cards saves you time, a coffee helps keep it going.",
         [160, 308, 490, 20],
     );
-    add(ABOUT, COFFEE, "BUTTON", "Buy me a coffee", button, [160, 336, 170, 32]);
-    add(ABOUT, WEBSITE, "BUTTON", "ahsan.live", button, [338, 336, 120, 32]);
-    add(ABOUT, SOURCE, "BUTTON", "Source on GitHub", button, [466, 336, 150, 32]);
+    add(
+        ABOUT,
+        COFFEE,
+        "BUTTON",
+        "Buy me a coffee",
+        button,
+        [160, 336, 170, 32],
+    );
+    add(
+        ABOUT,
+        WEBSITE,
+        "BUTTON",
+        "ahsan.live",
+        button,
+        [338, 336, 120, 32],
+    );
+    add(
+        ABOUT,
+        SOURCE,
+        "BUTTON",
+        "Source on GitHub",
+        button,
+        [466, 336, 150, 32],
+    );
     label(
         ABOUT,
         "\u{a9} 2026 Ahsan Nawazish. MIT licence.",
@@ -571,17 +602,17 @@ unsafe fn build() {
         (
             options::BEHAVIOR,
             120,
-            "A fence rolled up at the bottom edge opens upwards. Pull it off the edge to get the whole fence back.\n\nCtrl+mouse wheel changes the size of a fence's icons. In a subfolder, Backspace goes up and Ctrl+F searches.",
+            "A card rolled up at the bottom edge opens upwards. Pull it off the edge to get the whole card back.\n\nCtrl+mouse wheel changes the size of a card's icons. In a subfolder, Backspace goes up and Ctrl+F searches.",
         ),
         (
             options::HIDING,
             140,
-            "Ctrl+Alt+H hides and shows as well. \u{201C}Stay visible when hiding\u{201D} in a fence's menu keeps that fence.\n\nCtrl+Alt+Down peeks: the fences come above your windows, and go back when you open something, press Esc or click another window.",
+            "Ctrl+Alt+H hides and shows as well. \u{201C}Stay visible when hiding\u{201D} in a card's menu keeps that card.\n\nCtrl+Alt+Down shows the cards on top of your windows. They go back when you open something, press Esc or click another window.",
         ),
         (
             options::PRIVACY,
             100,
-            "What is covered shows while the pointer is on the fence. Ctrl+Alt+P turns privacy mode on and off.\n\nOnly fences are covered, not loose icons on the desktop.",
+            "What is covered shows while the pointer is on the card. Ctrl+Alt+P turns privacy mode on and off.\n\nOnly cards are covered, not loose icons on the desktop.",
         ),
     ] {
         label(page, text, [160, next[page as usize] + 14, 490, height]);
@@ -589,7 +620,7 @@ unsafe fn build() {
     let y = next[options::BACKUPS as usize] + 10;
     label(
         options::BACKUPS,
-        "Fences keep a place for every screen setup, and go back to it when you plug the screen in again.",
+        "Cards keep a place for every screen setup, and go back to it when you plug the screen in again.",
         [160, y, 490, 40],
     );
     label(
@@ -636,9 +667,13 @@ unsafe fn show_rules() {
                     } else {
                         &r.filter
                     },
-                    Path::new(&r.folder)
-                        .file_name()
-                        .map_or(r.folder.clone(), |n| n.to_string_lossy().into()),
+                    if remote::is(&r.folder) {
+                        r.folder.clone()
+                    } else {
+                        Path::new(&r.folder)
+                            .file_name()
+                            .map_or(r.folder.clone(), |n| n.to_string_lossy().into())
+                    },
                     r.group
                 )
             })
@@ -655,8 +690,9 @@ unsafe fn show_rules() {
 unsafe fn add_rule() {
     let folder = text(FOLDER).trim().to_string();
     let group = text(TARGET).trim().to_string();
-    if !Path::new(&folder).is_dir() || group.is_empty() {
-        alert("Choose an existing folder and name the fence.");
+    // Asking a server could take a minute; the rule waits for it instead.
+    if !(remote::is(&folder) || Path::new(&folder).is_dir()) || group.is_empty() {
+        alert("Choose an existing folder and name the card.");
         return;
     }
     let test = selected(TEST, true).unwrap_or(0) as u8;
@@ -688,7 +724,7 @@ unsafe fn show_workspaces() {
                 ""
             };
             format!(
-                "{}   \u{00B7}  {n} fence{}{shown}",
+                "{}   \u{00B7}  {n} card{}{shown}",
                 work::name(i),
                 if n == 1 { "" } else { "s" }
             )
@@ -698,7 +734,7 @@ unsafe fn show_workspaces() {
     SendMessageW(control(SPACE), LB_SETCURSEL, active, 0);
     let layouts: Vec<_> = work::layouts()
         .into_iter()
-        .map(|(when, n)| format!("{when}   \u{00B7}  {n} fences"))
+        .map(|(when, n)| format!("{when}   \u{00B7}  {n} cards"))
         .collect();
     fill(SNAPSHOTS, &layouts, false);
     fill(APP, &running_apps(), true);
@@ -883,7 +919,11 @@ unsafe fn show_about() {
     set_text(UPDATE_STATUS, &update::status());
     set_text(
         CHECK_UPDATE,
-        if update::checking() { "Checking..." } else { "Check for updates" },
+        if update::checking() {
+            "Checking..."
+        } else {
+            "Check for updates"
+        },
     );
 }
 /// The About page shows the update check's latest news, if it is open.
@@ -893,7 +933,14 @@ pub unsafe fn refresh_about() {
     }
 }
 unsafe fn web(url: &str) {
-    ShellExecuteW(WINDOW.get(), null(), w(url).as_ptr(), null(), null(), SW_SHOWNORMAL);
+    ShellExecuteW(
+        WINDOW.get(),
+        null(),
+        w(url).as_ptr(),
+        null(),
+        null(),
+        SW_SHOWNORMAL,
+    );
 }
 
 unsafe fn setting(i: usize) {
@@ -1017,7 +1064,7 @@ unsafe fn command(id: usize, code: u32) {
         DELETE_SPACE if clicked => {
             let i = picked();
             let question = format!(
-                "Delete the workspace \u{201C}{}\u{201D} and its fences?\n\nYour files stay where they are.",
+                "Delete the workspace \u{201C}{}\u{201D} and its cards?\n\nYour files stay where they are.",
                 work::name(i)
             );
             if confirm("Delete workspace", &question, "Delete") {
@@ -1214,22 +1261,52 @@ unsafe fn paint(h: HWND) {
         right: side.right - scale(10),
         bottom: r.bottom - scale(12),
     };
-    fluent::text(dc, concat!("v", env!("CARGO_PKG_VERSION")), TERTIARY, foot, DT_LEFT);
+    fluent::text(
+        dc,
+        concat!("v", env!("CARGO_PKG_VERSION")),
+        TERTIARY,
+        foot,
+        DT_LEFT,
+    );
     if page == ABOUT {
         let icon = crate::app_icon(scale(64));
-        DrawIconEx(dc, scale(160), scale(16), icon, scale(64), scale(64), 0, null_mut(), DI_NORMAL);
+        DrawIconEx(
+            dc,
+            scale(160),
+            scale(16),
+            icon,
+            scale(64),
+            scale(64),
+            0,
+            null_mut(),
+            DI_NORMAL,
+        );
         DestroyIcon(icon);
         if TITLE_FONT.get().is_null() {
             TITLE_FONT.set(fluent::font(26, 600, fluent::system_font()));
         }
         SelectObject(dc, TITLE_FONT.get());
-        let title = RECT { left: scale(240), top: scale(18), right: scale(650), bottom: scale(52) };
-        fluent::text(dc, "My Fences", INK, title, DT_LEFT);
+        let title = RECT {
+            left: scale(240),
+            top: scale(18),
+            right: scale(650),
+            bottom: scale(52),
+        };
+        fluent::text(dc, "Desktop Cards", INK, title, DT_LEFT);
         SelectObject(dc, font());
-        let line = RECT { left: scale(240), top: scale(52), right: scale(650), bottom: scale(76) };
+        let line = RECT {
+            left: scale(240),
+            top: scale(52),
+            right: scale(650),
+            bottom: scale(76),
+        };
         fluent::text(
             dc,
-            concat!("Version ", env!("CARGO_PKG_VERSION"), " \u{b7} Windows 11, 64-bit"),
+            concat!(
+                "Version ",
+                env!("CARGO_PKG_VERSION"),
+                " \u{b7} Windows 11, 64-bit"
+            ),
             SECONDARY,
             line,
             DT_LEFT,
@@ -1321,7 +1398,7 @@ pub unsafe fn open(_from: HWND) {
         let h = CreateWindowExW(
             WS_EX_CONTROLPARENT,
             class.as_ptr(),
-            w("My Fences").as_ptr(),
+            w("Desktop Cards").as_ptr(),
             style,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
@@ -1434,7 +1511,7 @@ pub unsafe fn write(title: &str, label: &str, initial: &str) -> Option<String> {
 
 /// A message with one OK button, in the app's dark style.
 pub unsafe fn notice(message: &str) {
-    dialog("My Fences", message, None, "OK", false, false);
+    dialog("Desktop Cards", message, None, "OK", false, false);
 }
 
 /// Ask a yes-or-no question in the same dark window. True if `yes` was chosen.

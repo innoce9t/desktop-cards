@@ -20,6 +20,10 @@ pub struct Extra {
     pub skip_chameleon: bool,
     pub tabs: Vec<Tab>,
     pub active: usize,
+    /// Fences stacked as tabs share this number; 0 is on its own.
+    pub stack: u64,
+    /// In a stack, but not the tab in front.
+    pub behind: bool,
     pub sort: i32,
     pub spacing: i32,
     pub axis: u8,
@@ -78,6 +82,9 @@ pub struct Rule {
     pub folder: String,
     pub filter: String,
     pub seen: BTreeSet<String>,
+    /// The files already there are to be left alone, but the folder's server
+    /// has not told us what they are yet.
+    pub fresh: bool,
 }
 /// What a .lnk file opens.
 unsafe fn shortcut(path: &str) -> Option<String> {
@@ -616,7 +623,7 @@ pub fn backups() -> Vec<(String, PathBuf)> {
                 .ok()
                 .and_then(|d| serde_json::from_slice::<Book>(&d).ok())
                 .map_or(0, |b| b.spaces.iter().map(|s| s.groups.len()).sum());
-            (format!("{label}   \u{00B7}  {n} fences"), p)
+            (format!("{label}   \u{00B7}  {n} cards"), p)
         })
         .collect()
 }
@@ -780,10 +787,11 @@ pub fn record(gs: &[Group]) {
         desktop::sync(gs)
     }
 }
-pub unsafe fn rebuild(gs: Vec<Group>) {
+pub unsafe fn rebuild(mut gs: Vec<Group>) {
     if gs.is_empty() {
         return;
     }
+    stack::tidy(&mut gs);
     hiding::end_peek();
     select::clear();
     BUSY.set(true);
@@ -955,7 +963,13 @@ unsafe fn starter() -> Vec<Group> {
             let p = Path::new(&item);
             let folder = p.is_dir()
                 || (item.to_ascii_lowercase().ends_with(".lnk")
-                    && shortcut(&item).is_some_and(|t| Path::new(&t).is_dir()));
+                    && shortcut(&item).is_some_and(|t| {
+                        if remote::is(&t) {
+                            Path::new(&t).extension().is_none()
+                        } else {
+                            Path::new(&t).is_dir()
+                        }
+                    }));
             groups[usize::from(!application(p, folder))].add(item);
         }
     }
@@ -1139,6 +1153,14 @@ pub fn opened(path: &str) {
     BOOK.with_borrow_mut(|b| *b.usage.entry(path.into()).or_default() += 1);
     flush();
 }
+/// Whether a folder fence or rule takes a file of this name.
+pub fn wanted(name: &str, filter: &str) -> bool {
+    !name.starts_with('.')
+        && ![".crdownload", ".part", ".tmp"]
+            .iter()
+            .any(|end| name.ends_with(end))
+        && matched(name, filter)
+}
 pub fn matched(name: &str, filter: &str) -> bool {
     let name = name.to_lowercase();
     let ext = name.rsplit_once('.').map(|p| p.1).unwrap_or("");
@@ -1155,17 +1177,21 @@ pub fn matched(name: &str, filter: &str) -> bool {
                 !x.is_empty() && (x == ext || x.strip_prefix('~').is_some_and(|v| name.contains(v)))
             })
 }
+/// What a folder holds now, without ever waiting for another computer. None
+/// if it cannot be read, or its server has not answered yet.
+pub fn contents(t: &Tab) -> Option<Vec<String>> {
+    if remote::is(&t.path) {
+        remote::scan(&t.path, &t.filter)
+    } else {
+        scan(t).ok()
+    }
+}
 pub fn scan(t: &Tab) -> io::Result<Vec<String>> {
     use std::os::windows::fs::MetadataExt;
     let mut result = vec![];
     for entry in fs::read_dir(&t.path)?.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with('.')
-            || name.ends_with(".crdownload")
-            || name.ends_with(".part")
-            || name.ends_with(".tmp")
-            || !matched(&name, &t.filter)
-        {
+        if !wanted(&name, &t.filter) {
             continue;
         }
         if entry.metadata().is_ok_and(|m| m.file_attributes() & 6 == 0) {
@@ -1199,12 +1225,11 @@ pub fn sort(items: &mut [String], by: i32) {
                 items.reverse()
             }
         }
-        13 => items.sort_by_cached_key(|s| {
-            std::cmp::Reverse(fs::metadata(s).and_then(|m| m.modified()).ok())
-        }),
-        14 => items.sort_by_cached_key(|s| {
-            std::cmp::Reverse(fs::metadata(s).map(|m| m.len()).unwrap_or(0))
-        }),
+        13 => items
+            .sort_by_cached_key(|s| std::cmp::Reverse(remote::meta(s).and_then(|m| m.modified))),
+        14 => {
+            items.sort_by_cached_key(|s| std::cmp::Reverse(remote::meta(s).map_or(0, |m| m.size)))
+        }
         15 => BOOK.with_borrow(|b| {
             items.sort_by_cached_key(|s| std::cmp::Reverse(*b.usage.get(s).unwrap_or(&0)))
         }),
@@ -1226,11 +1251,14 @@ pub fn folder_name(t: &Tab) -> String {
             _ => t.filter.clone(),
         };
     }
-    Path::new(&t.path)
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .to_string()
+    // The top of a share or drive has no file name: \\nas\media, Z:\
+    match Path::new(&t.path).file_name() {
+        Some(name) => name.to_string_lossy().to_string(),
+        None => {
+            let path = t.path.trim_end_matches('\\');
+            path.rsplit('\\').next().unwrap_or(path).to_string()
+        }
+    }
 }
 /// Fences used to have tabs: their own files plus folders. Now a fence is one
 /// or the other, so a tabbed fence keeps its own files (or its first folder)
@@ -1264,7 +1292,7 @@ fn split_tabs(groups: &mut Vec<Group>) {
 }
 pub fn visible(g: &Group) -> Vec<String> {
     if let Some(t) = tab(g) {
-        let mut v = scan(t).unwrap_or_default();
+        let mut v = contents(t).unwrap_or_default();
         sort(&mut v, g.extra.sort);
         v
     } else {
@@ -1280,14 +1308,14 @@ impl Rule {
             .filter(|p| self.seen.insert(p.clone()))
             .collect()
     }
-    fn scan(&self) -> Vec<String> {
-        let mut found = scan(&Tab {
+    /// None while the folder is on a server that has not answered.
+    fn scan(&self) -> Option<Vec<String>> {
+        let mut found = contents(&Tab {
             path: self.folder.clone(),
             filter: self.filter.clone(),
-        })
-        .unwrap_or_default();
+        })?;
         found.retain(|p| self.passes(p));
-        found
+        Some(found)
     }
     fn passes(&self, path: &str) -> bool {
         let want = self.text.trim().to_lowercase();
@@ -1306,9 +1334,9 @@ impl Rule {
             .to_string_lossy()
             .to_string();
         let number = want.parse::<f64>().ok();
-        let meta = || fs::metadata(path).ok();
+        let meta = || remote::meta(path);
         let days = || {
-            let t = meta()?.modified().ok()?;
+            let t = meta()?.modified?;
             Some(t.elapsed().unwrap_or_default().as_secs_f64() / 86_400.)
         };
         match (self.test, number) {
@@ -1316,8 +1344,12 @@ impl Rule {
             (2, _) => name.starts_with(&want),
             (3, _) => file.ends_with(&want) || stem.ends_with(&want),
             (4, _) => file == want || stem == want,
-            (5, _) => unsafe { shortcut(path) }.is_some_and(|t| t.to_lowercase().contains(&want)),
-            (6, Some(n)) => meta().is_some_and(|m| m.len() as f64 > n * 1_048_576.),
+            // Reading a shortcut on another computer could hang.
+            (5, _) => {
+                !remote::is(path)
+                    && unsafe { shortcut(path) }.is_some_and(|t| t.to_lowercase().contains(&want))
+            }
+            (6, Some(n)) => meta().is_some_and(|m| m.size as f64 > n * 1_048_576.),
             (7, Some(n)) => days().is_some_and(|d| d < n),
             (8, Some(n)) => days().is_some_and(|d| d > n),
             _ => false,
@@ -1327,8 +1359,10 @@ impl Rule {
 pub unsafe fn add_rule(mut rule: Rule, existing: bool) {
     rule.space = active();
     if !existing {
-        let found = rule.scan();
-        rule.take_new(found);
+        match rule.scan() {
+            Some(found) => drop(rule.take_new(found)),
+            None => rule.fresh = true,
+        }
     }
     BOOK.with_borrow_mut(|b| b.rules.push(rule));
     flush();
@@ -1362,6 +1396,7 @@ pub unsafe fn run_rules() {
         let active = b.active;
         for r in b.rules.iter_mut().filter(|r| r.space == active) {
             r.seen.clear();
+            r.fresh = false;
         }
     });
     apply_rules();
@@ -1372,8 +1407,11 @@ fn claim(rules: &mut [Rule], active: usize) -> Vec<(String, Vec<String>)> {
     let mut taken = BTreeSet::new();
     let mut out = vec![];
     for r in rules.iter_mut().filter(|r| r.space == active) {
-        let found = r.scan();
+        let Some(found) = r.scan() else { continue };
         let mut new = r.take_new(found.clone());
+        if std::mem::take(&mut r.fresh) {
+            new.clear();
+        }
         new.retain(|p| !taken.contains(p));
         taken.extend(found);
         if !new.is_empty() {
@@ -1386,11 +1424,17 @@ pub unsafe fn apply_rules() {
     if hiding::gone() || BUSY.get() {
         return;
     }
-    let pending = BOOK.with_borrow_mut(|b| {
+    let (pending, settled) = BOOK.with_borrow_mut(|b| {
         let active = b.active;
-        claim(&mut b.rules, active)
+        let fresh = |rules: &[Rule]| rules.iter().filter(|r| r.fresh).count();
+        let before = fresh(&b.rules);
+        let pending = claim(&mut b.rules, active);
+        (pending, before != fresh(&b.rules))
     });
     if pending.is_empty() {
+        if settled {
+            flush();
+        }
         return;
     }
     for (name, files) in pending {
@@ -1565,7 +1609,7 @@ mod tests {
             folder: dir.to_string_lossy().into(),
             ..Default::default()
         };
-        let count = |test, text| rule(test, text, "").scan().len();
+        let count = |test, text| rule(test, text, "").scan().unwrap().len();
         assert_eq!(count(0, ""), 3);
         assert_eq!(count(1, "voice"), 1);
         assert_eq!(count(2, "screen"), 1);
@@ -1712,8 +1756,8 @@ mod tests {
         assert_eq!(
             shown,
             [
-                ("Fence 1", "", 1),
-                ("Fence 2", "C:\\Photos", 0),
+                ("Card 1", "", 1),
+                ("Card 2", "C:\\Photos", 0),
                 ("GitHub", "C:\\GitHub", 0),
                 ("Music", "C:\\Music", 0),
                 ("Videos", "C:\\Videos", 0),
@@ -1724,6 +1768,24 @@ mod tests {
     }
     fn tab_path(g: &Group) -> &str {
         tab(g).map_or("", |t| t.path.as_str())
+    }
+    /// A rule on a server that has not answered waits, and then still leaves
+    /// the files alone that were there when it was made.
+    #[test]
+    fn rules_wait_for_a_server() {
+        let mut rules = [Rule {
+            folder: r"\\mf-rule\in".into(),
+            group: "A".into(),
+            fresh: true,
+            ..Default::default()
+        }];
+        assert!(rules[0].scan().is_none());
+        assert!(claim(&mut rules, 0).is_empty() && rules[0].fresh);
+        remote::tests::wait(|| rules[0].scan().is_some());
+        assert!(claim(&mut rules, 0).is_empty() && !rules[0].fresh);
+        assert_eq!(rules[0].seen.len(), 3);
+        rules[0].seen.pop_first();
+        assert_eq!(claim(&mut rules, 0)[0].1.len(), 1);
     }
     #[test]
     fn rule_adds_each_file_once() {

@@ -150,17 +150,16 @@ pub unsafe fn details(p: &Panel, i: usize, path: &str) {
     if p.g.extra.view != 2 {
         return;
     }
-    let Ok(m) = fs::metadata(path) else { return };
+    let Some(m) = remote::meta(path) else { return };
     let secs = m
-        .modified()
-        .ok()
+        .modified
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_secs());
-    let (kind, size) = if m.is_dir() {
+    let (kind, size) = if m.dir {
         ("Folder".to_string(), String::new())
     } else {
         let ext = Path::new(path).extension().unwrap_or_default();
-        (ext.to_string_lossy().to_uppercase(), length(m.len()))
+        (ext.to_string_lossy().to_uppercase(), length(m.size))
     };
     for (column, text) in [(1, work::when(secs)), (2, kind), (3, size)] {
         set_text(p.list, i, column, &text);

@@ -113,7 +113,7 @@ macro_rules! row {
 }
 
 pub const ROWS: [Row; 16] = [
-    row!(BEHAVIOR, "Fences can roll up to their title", roll),
+    row!(BEHAVIOR, "Cards can roll up to their title", roll),
     row!(
         BEHAVIOR,
         "Double-click a title to roll it up or down",
@@ -126,7 +126,7 @@ pub const ROWS: [Row; 16] = [
     ),
     row!(
         BEHAVIOR,
-        "A rolled-up fence opens",
+        "A rolled-up card opens",
         open as u8,
         &[
             ("After a short pause on it", 0),
@@ -136,18 +136,18 @@ pub const ROWS: [Row; 16] = [
         ]
     ),
     row!(BEHAVIOR, "Open items with a single click", single),
-    row!(BEHAVIOR, "Open subfolders inside folder fences", browse),
+    row!(BEHAVIOR, "Open subfolders inside folder cards", browse),
     row!(
         HIDING,
         "Double-click on the desktop hides",
         hide as u8,
         &[
-            ("Fences", 0),
+            ("Cards", 0),
             ("Loose icons", 1),
-            ("Fences and loose icons", 2),
+            ("Cards and loose icons", 2),
         ]
     ),
-    row!(HIDING, "Show everything when My Fences starts", start),
+    row!(HIDING, "Show everything when Desktop Cards starts", start),
     row!(
         HIDING,
         "Hide when the desktop is not used",
@@ -162,7 +162,7 @@ pub const ROWS: [Row; 16] = [
     ),
     row!(
         HIDING,
-        "While another app is in front, fences are",
+        "While another app is in front, cards are",
         away as u8,
         &[
             ("As usual", 100),
@@ -176,7 +176,7 @@ pub const ROWS: [Row; 16] = [
     row!(PRIVACY, "Privacy mode", privacy),
     row!(PRIVACY, "Cover names, notes and tasks", mask_names),
     row!(PRIVACY, "Cover icons", mask_icons),
-    row!(PRIVACY, "Cover fence titles", mask_titles),
+    row!(PRIVACY, "Cover card titles", mask_titles),
     row!(
         BACKUPS,
         "Back up every day (the last 7 days are kept)",

@@ -54,6 +54,7 @@ pub unsafe fn options(m: HMENU, g: &Group) {
         None => "A folder's contents...".into(),
     };
     entry(shows, 470, &label, folder.is_some());
+    entry(shows, 472, "Network folder...", false);
     entry(shows, 471, "My Downloads folder", false);
     if folder.is_some() {
         line(shows);
@@ -80,7 +81,7 @@ pub unsafe fn options(m: HMENU, g: &Group) {
     entry(
         space,
         960,
-        "Show this fence in all workspaces",
+        "Show this card in all workspaces",
         g.extra.everywhere,
     );
     line(space);
@@ -88,14 +89,14 @@ pub unsafe fn options(m: HMENU, g: &Group) {
         (401, "Undo\tCtrl+Z"),
         (402, "Redo\tCtrl+Y"),
         (404, "Hide\tCtrl+Alt+H"),
-        (406, "Peek above windows\tCtrl+Alt+Down"),
+        (406, "Show on top of windows\tCtrl+Alt+Down"),
         (407, "Privacy mode\tCtrl+Alt+P"),
-        (3, "Show all fences"),
-        (405, "Draw a fence"),
+        (3, "Show all cards"),
+        (405, "Draw a card"),
     ] {
         entry(space, id, label, id == 407 && options::get().privacy)
     }
-    entry(space, 800, "New from two-fence template", false);
+    entry(space, 800, "New from two-card template", false);
     let opt = options::get();
     let blend = submenu(m, "Chameleon");
     entry(blend, 801, "Enable Chameleon", opt.chameleon);
@@ -109,8 +110,8 @@ pub unsafe fn options(m: HMENU, g: &Group) {
         )
     }
     for (i, name) in [
-        "All desktop icons and fences",
-        "Fences only",
+        "All desktop icons and cards",
+        "Cards only",
         "Loose icons only",
     ]
     .iter()
@@ -119,14 +120,14 @@ pub unsafe fn options(m: HMENU, g: &Group) {
         entry(blend, 821 + i, name, opt.blend_scope as usize == i)
     }
     line(blend);
-    entry(blend, 802, "Full color on fence hover", opt.reveal_hover);
+    entry(blend, 802, "Full color on card hover", opt.reveal_hover);
     entry(
         blend,
         803,
         "Full color while using the desktop",
         opt.reveal_desktop,
     );
-    entry(blend, 804, "Exclude this fence", g.extra.skip_chameleon);
+    entry(blend, 804, "Exclude this card", g.extra.skip_chameleon);
     update::menu(m);
     entry(m, 805, "Native desktop anchoring", opt.native_anchor);
     entry(m, 400, "Dashboard\tCtrl+Alt+F", false);
@@ -227,6 +228,12 @@ pub unsafe fn execute(h: HWND, id: i32) {
             }
             return;
         }
+        472 => {
+            if let Some(path) = network(h) {
+                set_folder(h, Some(path))
+            }
+            return;
+        }
         430 => return set_folder(h, None),
         _ => {}
     }
@@ -271,7 +278,7 @@ pub unsafe fn set_folder(h: HWND, path: Option<String>) {
                     path,
                     filter: String::new(),
                 };
-                let default = ["Fence ", "Group "].iter().any(|p| {
+                let default = ["Card ", "Fence ", "Group "].iter().any(|p| {
                     g.name
                         .strip_prefix(p)
                         .is_some_and(|n| n.chars().all(|c| c.is_ascii_digit()))
@@ -307,7 +314,7 @@ pub unsafe fn known(id: &windows_sys::core::GUID) -> Option<String> {
     Some(s)
 }
 pub unsafe fn pick(h: HWND) -> Option<String> {
-    let title = w("Choose a folder to show in My Fences");
+    let title = w("Choose a folder to show in Desktop Cards");
     let b = BROWSEINFOW {
         hwndOwner: h,
         lpszTitle: title.as_ptr(),
@@ -325,6 +332,10 @@ pub unsafe fn pick(h: HWND) -> Option<String> {
         .then(|| String::from_utf16_lossy(&buf[..buf.iter().position(|c| *c == 0).unwrap_or(0)]))
 }
 pub unsafe fn launch(h: HWND, path: &str) {
+    if remote::is(path) {
+        work::opened(path);
+        return remote::open(path);
+    }
     if ShellExecuteW(h, null(), w(path).as_ptr(), null(), null(), SW_SHOWNORMAL) as usize <= 32 {
         alert("Windows could not open this item. Check the original location.")
     } else {
@@ -545,7 +556,7 @@ pub unsafe fn body(dc: HDC, r: RECT, p: &Panel) {
                     GetTickCount64() / 3600000
                 )
             }
-            5 => "Dashboard\r\nNew fence\r\nSave layout\r\nHide all fences".into(),
+            5 => "Dashboard\r\nNew card\r\nSave layout\r\nHide all cards".into(),
             _ => g.extra.text.clone(),
         };
         DrawTextW(
@@ -565,17 +576,34 @@ pub unsafe fn body(dc: HDC, r: RECT, p: &Panel) {
     }
     if p.shown.is_empty() {
         SetTextColor(dc, ink(g));
+        let text = match browse::folder(p.hw, g).map(|f| (remote::status(&f), f)) {
+            None => "Drop files or folders here",
+            Some((remote::Status::Connecting, _)) => "Connecting\u{2026}",
+            Some((remote::Status::SignIn, _)) => {
+                "This folder needs a sign-in.\r\nClick to open it in File Explorer."
+            }
+            Some((remote::Status::Offline, _)) => {
+                "Can\u{2019}t reach this folder.\r\nTrying again by itself. Click to try now."
+            }
+            Some((_, f)) if remote::is(&f) => "Nothing here",
+            Some(_) => "No matches or folder unavailable",
+        };
+        // In the middle; DT_VCENTER only does that for a single line.
+        let mut need = area;
         DrawTextW(
             dc,
-            w(if work::tab(g).is_some() {
-                "No matches or folder unavailable"
-            } else {
-                "Drop files or folders here"
-            })
-            .as_ptr(),
+            w(text).as_ptr(),
+            -1,
+            &mut need,
+            DT_CENTER | DT_WORDBREAK | DT_CALCRECT,
+        );
+        area.top += ((area.bottom - area.top) - (need.bottom - need.top)).max(0) / 2;
+        DrawTextW(
+            dc,
+            w(text).as_ptr(),
             -1,
             &mut area,
-            DT_CENTER | DT_SINGLELINE | DT_VCENTER,
+            DT_CENTER | DT_WORDBREAK,
         );
     }
 }
@@ -617,6 +645,35 @@ pub unsafe fn body_click(p: &Panel, y: i32) {
             2 | 3 => edit_note(h, g),
             _ => hub::open(h),
         }
+    } else if p.shown.is_empty()
+        && let Some(folder) = browse::folder(h, g)
+    {
+        match remote::status(&folder) {
+            // Explorer shows Windows' own sign-in window.
+            remote::Status::SignIn => remote::open(&folder),
+            remote::Status::Offline => remote::retry(&folder),
+            _ => {}
+        }
+    }
+}
+/// Ask for the address of a folder on another computer.
+unsafe fn network(h: HWND) -> Option<String> {
+    let now = get(h)
+        .and_then(|p| work::tab(&p.g).map(|t| t.path.clone()))
+        .filter(|p| remote::is(p));
+    let mut text = now.unwrap_or_else(|| r"\\".into());
+    loop {
+        text = hub::ask(
+            "Network folder",
+            "Address of the shared folder, such as \\\\nas\\media or Z:\\",
+            &text,
+        )?;
+        if let Some(path) = remote::address(&text) {
+            return Some(path);
+        }
+        alert(
+            r"Type the computer and the shared folder, such as \\nas\media, or a drive such as Z:\",
+        );
     }
 }
 
@@ -625,7 +682,7 @@ unsafe fn edit_note(h: HWND, g: &Group) {
     let (title, label) = if g.extra.widget == 3 {
         (
             "Tasks",
-            "One task per line. Click a task in the fence to tick it.",
+            "One task per line. Click a task in the card to tick it.",
         )
     } else {
         ("Note", "Note text")
@@ -659,6 +716,8 @@ pub unsafe fn process_name(h: HWND) -> Option<String> {
         .map(|s| s.to_string_lossy().to_lowercase())
 }
 thread_local! {
+ /// How each folder fence's server was when it was last drawn.
+ static STATUS:RefCell<std::collections::HashMap<isize,remote::Status>>=RefCell::new(Default::default());
  static LAST:Cell<Option<Instant>>=const{Cell::new(None)};
  static APP:RefCell<String>=const{RefCell::new(String::new())};
 }
@@ -757,9 +816,16 @@ pub unsafe fn tick() {
     }
     hiding::tick();
     update::tick();
-    if LAST
-        .get()
-        .is_some_and(|t| t.elapsed() < Duration::from_secs(2))
+    if remote::unopened() {
+        alert(
+            "Windows could not open this item. Check that the server is on and that you can sign in to it.",
+        );
+    }
+    // A server answered: show it now rather than at the next turn.
+    if !(remote::news() && !hiding::gone())
+        && LAST
+            .get()
+            .is_some_and(|t| t.elapsed() < Duration::from_secs(2))
     {
         return;
     }
@@ -781,8 +847,13 @@ pub unsafe fn tick() {
     let mut now = SYSTEMTIME::default();
     GetLocalTime(&mut now);
     let new_minute = MINUTE.replace(now.wMinute) != now.wMinute;
+    let news = remote::take_news();
     for p in PANELS.with_borrow(|v| v.clone()) {
-        if roll::rolled(p.hw, &p.g) {
+        if news && work::tab(&p.g).is_none() && p.g.items.iter().any(|i| remote::is(i)) {
+            // The types of these files may have become known.
+            refresh(p.hw);
+        }
+        if roll::rolled(p.hw, &p.g) || p.g.extra.behind {
             continue;
         }
         if p.g.extra.widget == 4 || (p.g.extra.widget == 1 && new_minute) {
@@ -790,9 +861,14 @@ pub unsafe fn tick() {
         }
         if work::tab(&p.g).is_some()
             && p.g.extra.widget == 0
-            && browse::shown(p.hw, &p.g) != p.shown
+            && browse::shown(p.hw, &p.g) != *p.shown
         {
             refresh(p.hw)
+        } else if browse::folder(p.hw, &p.g).is_some_and(|f| {
+            let now = remote::status(&f);
+            STATUS.with_borrow_mut(|s| s.insert(p.hw as isize, now)) != Some(now)
+        }) {
+            InvalidateRect(p.hw, null(), 0);
         }
     }
 }
@@ -929,7 +1005,7 @@ pub unsafe fn system_option(menu: bool, set: bool) -> Result<bool, String> {
         }
     } else {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        if menu && write(root, "", "My Fences dashboard") != 0 {
+        if menu && write(root, "", "Desktop Cards dashboard") != 0 {
             return Err("Cannot register Desktop menu".into());
         }
         write(
@@ -949,9 +1025,47 @@ pub unsafe fn system_option(menu: bool, set: bool) -> Result<bool, String> {
     }
 }
 
+fn rename_shortcut(folder: &Path) {
+    let (old, new) = (
+        folder.join("My Fences.lnk"),
+        folder.join("Desktop Cards.lnk"),
+    );
+    if old.exists() && !new.exists() {
+        let _ = fs::rename(old, new);
+    }
+}
+/// Once called My Fences. A copy installed then has a Start menu shortcut and
+/// perhaps a desktop menu entry with the old name; give them the new one.
+pub unsafe fn new_name() {
+    if let Some(folder) = known(&FOLDERID_Programs) {
+        rename_shortcut(Path::new(&folder));
+    }
+    if let Ok(true) = system_option(true, false) {
+        let label = w("Desktop Cards dashboard");
+        RegSetKeyValueW(
+            HKEY_CURRENT_USER,
+            w(r"Software\Classes\DesktopBackground\Shell\MyFencesV1").as_ptr(),
+            null(),
+            REG_SZ,
+            label.as_ptr().cast(),
+            (label.len() * 2) as u32,
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn old_shortcut_gets_the_new_name() {
+        let dir = std::env::temp_dir().join(format!("cards-link-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        rename_shortcut(&dir);
+        fs::write(dir.join("My Fences.lnk"), "x").unwrap();
+        rename_shortcut(&dir);
+        assert!(dir.join("Desktop Cards.lnk").exists() && !dir.join("My Fences.lnk").exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn calendar_month() {
         // 17 December 2026 is a Thursday, so the month starts on a Tuesday.

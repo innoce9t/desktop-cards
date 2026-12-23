@@ -35,12 +35,13 @@ fn root() -> PathBuf {
     layout().with_file_name("updates")
 }
 /// Where install.ps1 puts the program. Only this copy updates itself.
-fn installed() -> bool {
+pub fn installed() -> bool {
     let (Some(local), Ok(me)) = (std::env::var_os("LOCALAPPDATA"), std::env::current_exe()) else {
         return false;
     };
     let want = PathBuf::from(local).join(r"Programs\MyFences\MyFences.exe");
-    me.to_string_lossy().eq_ignore_ascii_case(&want.to_string_lossy())
+    me.to_string_lossy()
+        .eq_ignore_ascii_case(&want.to_string_lossy())
 }
 fn download() -> String {
     run(concat!(
@@ -84,7 +85,15 @@ fn genuine(data: &[u8], sig: &[u8], key: &[u8]) -> bool {
         if BCryptOpenAlgorithmProvider(&mut sha, BCRYPT_SHA256_ALGORITHM, null(), 0) != 0 {
             return false;
         }
-        let hashed = BCryptHash(sha, null(), 0, data.as_ptr(), data.len() as u32, hash.as_mut_ptr(), 32);
+        let hashed = BCryptHash(
+            sha,
+            null(),
+            0,
+            data.as_ptr(),
+            data.len() as u32,
+            hash.as_mut_ptr(),
+            32,
+        );
         BCryptCloseAlgorithmProvider(sha, 0);
         if hashed != 0 {
             return false;
@@ -95,7 +104,16 @@ fn genuine(data: &[u8], sig: &[u8], key: &[u8]) -> bool {
         }
         let mut k = null_mut();
         let mut ok = false;
-        if BCryptImportKeyPair(ec, null_mut(), BCRYPT_ECCPUBLIC_BLOB, &mut k, key.as_ptr(), key.len() as u32, 0) == 0 {
+        if BCryptImportKeyPair(
+            ec,
+            null_mut(),
+            BCRYPT_ECCPUBLIC_BLOB,
+            &mut k,
+            key.as_ptr(),
+            key.len() as u32,
+            0,
+        ) == 0
+        {
             ok = BCryptVerifySignature(k, null(), hash.as_ptr(), 32, sig.as_ptr(), 64, 0) == 0;
             BCryptDestroyKey(k);
         }
@@ -119,7 +137,8 @@ fn version(tag: &str) -> Option<(u32, u32, u32)> {
     let mut parts = tag.strip_prefix('v')?.split('.');
     let mut next = || -> Option<u32> {
         let n = parts.next()?;
-        (!n.is_empty() && n.len() <= 9 && n.bytes().all(|b| b.is_ascii_digit())).then(|| n.parse().ok())?
+        (!n.is_empty() && n.len() <= 9 && n.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| n.parse().ok())?
     };
     let v = (next()?, next()?, next()?);
     parts.next().is_none().then_some(v)
@@ -138,7 +157,12 @@ fn staged() -> Option<(String, PathBuf)> {
         let file = entry.path().join("MyFences.exe");
         if !valid(&tag) || !newer(&tag) {
             let _ = fs::remove_dir_all(entry.path());
-        } else if file.exists() && signed(&file) && best.as_ref().is_none_or(|(b, _)| version(&tag) > version(b)) {
+        } else if file.exists()
+            && signed(&file)
+            && best
+                .as_ref()
+                .is_none_or(|(b, _)| version(&tag) > version(b))
+        {
             best = Some((tag, file));
         }
     }
@@ -170,7 +194,10 @@ pub fn install_waiting(after_update: bool) -> Option<Command> {
         return None;
     }
     let _ = fs::remove_dir_all(root().join(&tag));
-    let args: Vec<String> = std::env::args().skip(1).filter(|a| a != "--updated").collect();
+    let args: Vec<String> = std::env::args()
+        .skip(1)
+        .filter(|a| a != "--updated")
+        .collect();
     let mut start = Command::new(&me);
     start.args(args).arg("--updated");
     Some(start)
@@ -190,7 +217,7 @@ unsafe fn notify(message: &str) {
         dwInfoFlags: NIIF_INFO,
         ..Default::default()
     };
-    let title = w("My Fences update");
+    let title = w("Desktop Cards update");
     info.szInfoTitle[..title.len()].copy_from_slice(&title);
     for (slot, c) in info.szInfo.iter_mut().take(255).zip(message.encode_utf16()) {
         *slot = c;
@@ -199,9 +226,11 @@ unsafe fn notify(message: &str) {
 }
 fn ready_text(tag: &str) -> String {
     if installed() {
-        format!("My Fences {tag} is ready. It installs the next time My Fences starts.")
+        format!("Desktop Cards {tag} is ready. It installs the next time Desktop Cards starts.")
     } else {
-        format!("My Fences {tag} is downloaded and verified. This copy is not in the usual install folder, so replace it yourself: Updates opens the folder.")
+        format!(
+            "Desktop Cards {tag} is downloaded and verified. This copy is not in the usual install folder, so replace it yourself: Updates opens the folder."
+        )
     }
 }
 pub unsafe fn menu(m: HMENU) {
@@ -224,7 +253,12 @@ pub unsafe fn menu(m: HMENU) {
     );
     if let Some(tag) = READY.with_borrow(Clone::clone) {
         if installed() {
-            actions::entry(updates, 832, &format!("{tag} installs when My Fences next starts"), false);
+            actions::entry(
+                updates,
+                832,
+                &format!("{tag} installs when Desktop Cards next starts"),
+                false,
+            );
         } else {
             actions::entry(updates, 832, &format!("Open the {tag} folder"), false);
         }
@@ -268,16 +302,18 @@ pub fn status() -> String {
     }
     if let Some(tag) = READY.with_borrow(Clone::clone) {
         return if installed() {
-            format!("{tag} is downloaded. It installs the next time My Fences starts.")
+            format!("{tag} is downloaded. It installs the next time Desktop Cards starts.")
         } else {
-            format!("{tag} is downloaded. This copy is not in the install folder, so replace it yourself.")
+            format!(
+                "{tag} is downloaded. This copy is not in the install folder, so replace it yourself."
+            )
         };
     }
     let news = NEWS.with_borrow(Clone::clone);
     if !news.is_empty() {
         news
     } else if options::get().auto_download {
-        "My Fences checks for updates when it starts and once a day.".into()
+        "Desktop Cards checks for updates when it starts and once a day.".into()
     } else {
         "Automatic updates are off. Check for updates any time.".into()
     }
@@ -290,9 +326,9 @@ pub unsafe fn tick() {
         NEWS.replace(
             match result.as_str() {
                 "current" => "You have the latest version.",
-                "checksum" => "The last download was damaged. My Fences will try again later.",
+                "checksum" => "The last download was damaged. Desktop Cards will try again later.",
                 r if valid(r) => "",
-                _ => "Could not reach GitHub. My Fences will try again later.",
+                _ => "Could not reach GitHub. Desktop Cards will try again later.",
             }
             .into(),
         );
@@ -317,7 +353,9 @@ pub unsafe fn tick() {
         } else if manual {
             alert(match result.as_str() {
                 "current" => "You have the latest version.",
-                "checksum" => "The update download was damaged, so it was not installed. Try again later.",
+                "checksum" => {
+                    "The update download was damaged, so it was not installed. Try again later."
+                }
                 _ => "Could not check for updates. Check your internet connection.",
             });
         }
@@ -358,24 +396,46 @@ fn staged_release_windows_powershell() {
 #[test]
 fn only_version_folders() {
     assert!(valid("v1.2.30"));
-    for bad in ["v1.2.3/..", "v1.2.", "../foo", "current", "v1.3.4-beta", "v1.2.3.4", "1.2.3"] {
+    for bad in [
+        "v1.2.3/..",
+        "v1.2.",
+        "../foo",
+        "current",
+        "v1.3.4-beta",
+        "v1.2.3.4",
+        "1.2.3",
+    ] {
         assert!(!valid(bad));
     }
     assert!(version("v1.10.0") > version("v1.9.9"));
-    assert!(newer("v999.0.0") && !newer(concat!("v", env!("CARGO_PKG_VERSION"))) && !newer("v0.0.1"));
+    assert!(
+        newer("v999.0.0") && !newer(concat!("v", env!("CARGO_PKG_VERSION"))) && !newer("v0.0.1")
+    );
 }
 #[cfg(test)]
 #[test]
 fn signatures() {
     // A throwaway test key, not the release key.
-    let hex = |s: &str| (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect::<Vec<u8>>();
-    let key = hex("454353312000000048f79be50789b880c37d209a7510cc868df7c96b87dbdff5f1013081b172f3db28be10fcacb7994bf9d8db05d9588a6aee8d92d485a117d4e3989900a87e2fd9");
-    let sig = hex("3dd465836f9e4c0e7810958a8c4be3e77003035edf44310ae847bc6182a158603f41a1822966f97e10e7c3129f33863ca4a9a2259a54381cc60a5ef55a5d3398");
+    let hex = |s: &str| {
+        (0..s.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+            .collect::<Vec<u8>>()
+    };
+    let key = hex(
+        "454353312000000048f79be50789b880c37d209a7510cc868df7c96b87dbdff5f1013081b172f3db28be10fcacb7994bf9d8db05d9588a6aee8d92d485a117d4e3989900a87e2fd9",
+    );
+    let sig = hex(
+        "3dd465836f9e4c0e7810958a8c4be3e77003035edf44310ae847bc6182a158603f41a1822966f97e10e7c3129f33863ca4a9a2259a54381cc60a5ef55a5d3398",
+    );
     assert!(genuine(b"My Fences test", &sig, &key));
     assert!(!genuine(b"My Fences tesT", &sig, &key), "changed file");
     let mut bad = sig.clone();
     bad[10] ^= 1;
     assert!(!genuine(b"My Fences test", &bad, &key), "changed signature");
-    assert!(!genuine(b"My Fences test", &sig, &KEY), "signed by another key");
+    assert!(
+        !genuine(b"My Fences test", &sig, &KEY),
+        "signed by another key"
+    );
     assert!(!genuine(b"My Fences test", &sig[..63], &key));
 }

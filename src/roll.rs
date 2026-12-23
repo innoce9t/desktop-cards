@@ -118,7 +118,7 @@ pub unsafe fn open(h: HWND) {
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
         );
     }
-    if browse::shown(h, &p.g) != p.shown {
+    if browse::shown(h, &p.g) != *p.shown {
         refresh(h);
     }
     settle(h);
@@ -145,7 +145,7 @@ pub unsafe fn toggle(h: HWND) {
     });
     OPEN.set(null_mut());
     // `p` is from before: it was rolled up, so its list may be old.
-    if p.g.collapsed && browse::shown(h, &p.g) != p.shown {
+    if p.g.collapsed && browse::shown(h, &p.g) != *p.shown {
         refresh(h);
     }
     settle(h);

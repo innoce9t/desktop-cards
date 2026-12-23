@@ -22,7 +22,8 @@ jobs:
       - run: cargo build --locked --release
       - name: Package
         run: |
-          Copy-Item target/release/my-fences.exe MyFences.exe
+          # Installed copies look for a file of this name; it stays, whatever the app is called.
+          Copy-Item target/release/desktop-cards.exe MyFences.exe
           (Get-FileHash MyFences.exe -Algorithm SHA256).Hash | Set-Content MyFences.exe.sha256 -Encoding ascii
       - name: Sign for the in-app updater
         env:

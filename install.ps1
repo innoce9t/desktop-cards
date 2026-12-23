@@ -1,4 +1,4 @@
-# Installs My Fences for this Windows account. No administrator rights needed.
+# Installs Desktop Cards for this Windows account. No administrator rights needed.
 # From cmd:  powershell -c "irm https://raw.githubusercontent.com/innoce9t/my-fences/main/install.ps1 | iex"
 & {
     $ErrorActionPreference = 'Stop'
@@ -9,8 +9,8 @@
     $exe = Join-Path $folder 'MyFences.exe'
     $new = Join-Path $folder 'MyFences.new.exe'
     try {
-        if (-not [Environment]::Is64BitOperatingSystem) { throw 'My Fences needs 64-bit Windows.' }
-        Write-Host 'Downloading My Fences...'
+        if (-not [Environment]::Is64BitOperatingSystem) { throw 'Desktop Cards needs 64-bit Windows.' }
+        Write-Host 'Downloading Desktop Cards...'
         New-Item -ItemType Directory -Force $folder | Out-Null
         Invoke-WebRequest "$from/MyFences.exe" -OutFile $new -UseBasicParsing
         $sum = Join-Path $folder 'MyFences.sha256'
@@ -21,11 +21,15 @@
 
         # Close a copy that is running, so it puts the desktop icons back first.
         $quit = Start-Process $new '--quit' -PassThru -Wait
-        if ($quit.ExitCode -ne 0) { throw 'My Fences is still running. Exit it from the tray and try again.' }
+        if ($quit.ExitCode -ne 0) { throw 'Desktop Cards is still running. Exit it from the tray and try again.' }
         Move-Item -Force $new $exe
 
+        # The app was called My Fences before.
+        $programs = [Environment]::GetFolderPath('Programs')
+        $before = Join-Path $programs 'My Fences.lnk'
+        if (Test-Path $before) { Remove-Item $before }
         $shell = New-Object -ComObject WScript.Shell
-        $link = $shell.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'My Fences.lnk'))
+        $link = $shell.CreateShortcut((Join-Path $programs 'Desktop Cards.lnk'))
         $link.TargetPath = $exe
         $link.WorkingDirectory = $folder
         $link.Save()
@@ -36,10 +40,10 @@
             Set-ItemProperty $run MyFencesV1 "`"$exe`""
         }
         Start-Process $exe
-        Write-Host 'My Fences is installed and running. Right-drag on your desktop to draw a fence.' -ForegroundColor Green
+        Write-Host 'Desktop Cards is installed and running. Right-drag on your desktop to draw a card.' -ForegroundColor Green
         Write-Host 'Press Ctrl+Alt+F for the dashboard; Start with Windows is under Settings.'
     } catch {
         if (Test-Path $new) { Remove-Item $new -Force -ErrorAction SilentlyContinue }
-        Write-Host "My Fences was not installed: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "Desktop Cards was not installed: $($_.Exception.Message)" -ForegroundColor Red
     }
 }

@@ -61,7 +61,7 @@ pub fn gone() -> bool {
 }
 /// Whether a fence is meant to be on screen.
 pub fn shows(g: &Group) -> bool {
-    !gone() || g.extra.keep
+    !g.extra.behind && (!gone() || g.extra.keep)
 }
 
 /// Bring every fence and the icons in line with HIDDEN and the options.
@@ -105,7 +105,12 @@ pub unsafe fn peek() {
     chameleon::clear();
     PEEK.set(Some(Instant::now()));
     BEFORE.set(GetForegroundWindow());
-    let all = PANELS.with_borrow(|v| v.iter().map(|p| p.hw).collect::<Vec<_>>());
+    let all = PANELS.with_borrow(|v| {
+        v.iter()
+            .filter(|p| !p.g.extra.behind)
+            .map(|p| p.hw)
+            .collect::<Vec<_>>()
+    });
     for &h in &all {
         let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW;
         SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, flags);

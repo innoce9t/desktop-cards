@@ -29,7 +29,7 @@ pub fn shown(h: HWND, g: &Group) -> Vec<String> {
     let at = place(h);
     let mut items = match at.sub {
         Some(path) if work::tab(g).is_some() => {
-            let mut v = work::scan(&work::Tab {
+            let mut v = work::contents(&work::Tab {
                 path,
                 filter: String::new(),
             })
@@ -42,6 +42,10 @@ pub fn shown(h: HWND, g: &Group) -> Vec<String> {
     let find = at.find.to_lowercase();
     if !find.is_empty() {
         items.retain(|p| list::label(p).to_lowercase().contains(&find));
+    }
+    // Filling a list takes a moment per item, so a huge share is cut short.
+    if items.len() > remote::MOST && far(h, g) {
+        items.truncate(remote::MOST);
     }
     items
 }
@@ -57,6 +61,18 @@ pub fn trail(h: HWND) -> String {
     if !at.find.is_empty() {
         s.push_str(&format!("  \u{201C}{}\u{201D}", at.find));
     }
+    let away = |p: Panel| {
+        !p.shown.is_empty()
+            && folder(h, &p.g).is_some_and(|f| {
+                matches!(
+                    remote::status(&f),
+                    remote::Status::Offline | remote::Status::SignIn
+                )
+            })
+    };
+    if get(h).is_some_and(away) {
+        s.push_str("  \u{00B7}  offline");
+    }
     s
 }
 pub fn inside(h: HWND) -> bool {
@@ -66,7 +82,7 @@ pub fn inside(h: HWND) -> bool {
 /// Open an item: a folder in a folder fence opens right there.
 pub unsafe fn open(h: HWND, path: &str) {
     let here = get(h).is_some_and(|p| work::tab(&p.g).is_some());
-    if here && options::get().browse && Path::new(path).is_dir() {
+    if here && options::get().browse && remote::meta(path).is_some_and(|m| m.dir) {
         edit(h, |p| {
             p.sub = Some(path.into());
             p.find.clear();
@@ -105,6 +121,11 @@ pub fn folder(h: HWND, g: &Group) -> Option<String> {
     place(h)
         .sub
         .or_else(|| work::tab(g).map(|t| t.path.clone()))
+}
+
+/// Whether the fence shows a folder on another computer.
+pub fn far(h: HWND, g: &Group) -> bool {
+    folder(h, g).is_some_and(|f| remote::is(&f))
 }
 
 // The search box is the rename box in another role.

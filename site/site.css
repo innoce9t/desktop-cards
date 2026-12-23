@@ -1,4 +1,4 @@
-/* My Fences page. Same bones as ahsan.live/sharedtabs, in the app's own black, grey and sunset. */
+/* Desktop Cards page. Same bones as ahsan.live/sharedtabs, in the app's own black, grey and sunset. */
 :root{color-scheme:dark;--bg:#0a0a0b;--fg:#fff;--muted:#bdbdc4;--accent:#ffb487;--accent-rgb:255,180,135;--subtle:rgba(255,255,255,.03);--subtle-2:rgba(255,255,255,.055);--border:rgba(255,255,255,.12);--border-subtle:rgba(255,255,255,.07);--mono:"Cascadia Mono","SF Mono",Consolas,monospace}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:92px;background:var(--bg)}

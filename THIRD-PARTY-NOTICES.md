@@ -1,6 +1,6 @@
 # Third-party notices
 
-My Fences is under the [MIT licence](LICENSE). It also uses the work below, each used under the MIT licence.
+Desktop Cards is under the [MIT licence](LICENSE). It also uses the work below, each used under the MIT licence.
 
 ## rustyfiles
 

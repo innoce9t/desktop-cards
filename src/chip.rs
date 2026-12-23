@@ -159,9 +159,9 @@ unsafe fn menu(h: HWND) {
     for i in 0..work::count() {
         let n = work::group_count(i);
         let groups = if n == 1 {
-            "1 fence".to_string()
+            "1 card".to_string()
         } else {
-            format!("{n} fences")
+            format!("{n} cards")
         };
         entry(
             m,
@@ -199,7 +199,7 @@ unsafe fn menu(h: HWND) {
         line(saved);
     }
     for (i, (when, n)) in layouts.iter().enumerate() {
-        entry(saved, RESTORE + i, &format!("{when}\t{n} fences"), false);
+        entry(saved, RESTORE + i, &format!("{when}\t{n} cards"), false);
     }
     line(m);
     entry(m, HIDE, "Hide this chip", false);
@@ -230,7 +230,7 @@ unsafe fn menu(h: HWND) {
         }
         DELETE => {
             let question = format!(
-                "Delete the workspace \u{201C}{name}\u{201D} and its fences?\n\nYour files stay where they are."
+                "Delete the workspace \u{201C}{name}\u{201D} and its cards?\n\nYour files stay where they are."
             );
             if hub::confirm("Delete workspace", &question, "Delete") {
                 work::delete_space(current)

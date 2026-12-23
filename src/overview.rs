@@ -202,7 +202,7 @@ unsafe fn paint(h: HWND) {
         SelectObject(dc, small);
         let n = list.len();
         let count = format!(
-            "{}{n} fence{}",
+            "{}{n} card{}",
             if i == active { "Current \u{00B7} " } else { "" },
             if n == 1 { "" } else { "s" }
         );
@@ -239,7 +239,7 @@ unsafe fn paint(h: HWND) {
         };
         fluent::round_rect(dc, map, 6, Some(fluent::argb(110, 0)), Some(ink.line));
         SelectObject(dc, tiny);
-        for g in &list {
+        for g in list.iter().filter(|g| !g.extra.behind) {
             let [x, y, gw, gh] = roll::frame(null_mut(), g);
             let place = |v: i32, origin: i32, size: i32, span: i32, base: i32| {
                 base + (v - origin) * span / size

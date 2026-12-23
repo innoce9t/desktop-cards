@@ -1,4 +1,4 @@
-// My Fences page: the hero animation, the copy button and the little desktop you can try. The page reads fine without it.
+// Desktop Cards page: the hero animation, the copy button and the little desktop you can try. The page reads fine without it.
 document.documentElement.classList.add('js');
 for (const b of document.querySelectorAll('[data-copy]')) {
   b.hidden = false;
@@ -44,7 +44,7 @@ function scatter() {
     const s = spots[n], h = (desk.clientHeight - 150) / rows;
     at(i, clamp((s % cols + .2 + rnd() * .4) * (desk.clientWidth / cols), 4, desk.clientWidth - CELL), 8 + Math.floor(s / cols) * h + rnd() * 24);
   });
-  say('Drag on the desktop to draw a fence');
+  say('Drag on the desktop to draw a card');
 }
 const say = (t) => { hint.textContent = t; };
 const cols = (f) => Math.max(1, Math.floor((f.w - 8) / CELL));
@@ -129,7 +129,7 @@ function drop() {
   icons.forEach((i) => { if (!i.fence && i.x + 44 > x && i.x + 44 < x + w && i.y + 40 > y && i.y + 40 < y + h) i.fence = f; });
   const n = icons.filter((i) => i.fence === f).length;
   layout(f);
-  say(n ? `“${f.name}” holds ${n} ${n === 1 ? 'file' : 'files'} now. Drag it by its title` : 'An empty fence. Draw one around some files');
+  say(n ? `“${f.name}” holds ${n} ${n === 1 ? 'file' : 'files'} now. Drag it by its title` : 'An empty card. Draw one around some files');
 }
 desk.addEventListener('pointerup', drop);
 desk.addEventListener('pointercancel', () => { drag?.rub?.remove(); drag = null; }); // the page is scrolling
@@ -147,7 +147,7 @@ function act(id) {
   if (!fences.length) tidy();
   const on = desk.classList.toggle(id);
   press(id, on);
-  say(id === 'hide' ? (on ? 'Hidden. Press Hide again to bring them back' : 'Back where they were') : on ? 'Names and icons are covered. Point at a fence to see it' : 'Everything is readable again');
+  say(id === 'hide' ? (on ? 'Hidden. Press Hide again to bring them back' : 'Back where they were') : on ? 'Names and icons are covered. Point at a card to see it' : 'Everything is readable again');
 }
 for (const b of document.querySelectorAll('[data-do]')) b.addEventListener('click', () => act(b.dataset.do));
 scatter();
